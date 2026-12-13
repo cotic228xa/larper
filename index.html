@@ -1,0 +1,924 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>ЛАРПЕР — Социальная дедукция</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+  <style>
+    :root {
+      --bg: var(--tg-theme-bg-color, #12141a);
+      --sec-bg: var(--tg-theme-secondary-bg-color, #1c202a);
+      --text: var(--tg-theme-text-color, #f1f3f5);
+      --hint: var(--tg-theme-hint-color, #8e96a4);
+      --btn: var(--tg-theme-button-color, #3390ec);
+      --btn-text: var(--tg-theme-button-text-color, #ffffff);
+      --danger: #e5484d;
+      --success: #30a46c;
+      --warn: #f5a623;
+      --border: rgba(255,255,255,0.08);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
+    body { background: var(--bg); color: var(--text); min-height: 100vh; padding: 14px; display: flex; flex-direction: column; }
+    .container { max-width: 480px; width: 100%; margin: 0 auto; flex: 1; display: flex; flex-direction: column; gap: 12px; }
+    .card { background: var(--sec-bg); border: 1px solid var(--border); border-radius: 16px; padding: 16px; }
+    h1 { font-size: 24px; font-weight: 800; letter-spacing: 0.5px; text-align: center; }
+    h2 { font-size: 17px; font-weight: 700; margin-bottom: 10px; }
+    .sub { color: var(--hint); font-size: 13px; text-align: center; }
+    input, select { width: 100%; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--border); background: var(--bg); color: var(--text); font-size: 15px; outline: none; }
+    input:focus { border-color: var(--btn); }
+    button { width: 100%; padding: 13px 16px; border-radius: 12px; border: none; background: var(--btn); color: var(--btn-text); font-size: 15px; font-weight: 700; cursor: pointer; transition: opacity .15s; }
+    button:active { opacity: 0.8; }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-sec { background: transparent; border: 1px solid var(--border); color: var(--text); }
+    .btn-danger { background: var(--danger); color: #fff; }
+    .btn-success { background: var(--success); color: #fff; }
+    .row { display: flex; gap: 8px; }
+    .row > * { flex: 1; }
+    .badge { display: inline-block; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; background: rgba(51,144,236,0.18); color: var(--btn); }
+    .badge-larper { background: rgba(229,72,77,0.2); color: #ff6b6b; }
+    .badge-civil { background: rgba(48,164,108,0.2); color: #51cf66; }
+    .role-box { border-radius: 14px; padding: 14px; border: 1px solid var(--border); background: rgba(255,255,255,0.03); }
+    .role-larper { border-color: rgba(229,72,77,0.45); background: rgba(229,72,77,0.08); }
+    .role-civil { border-color: rgba(48,164,108,0.45); background: rgba(48,164,108,0.08); }
+    .word-big { font-size: 22px; font-weight: 800; margin: 6px 0; letter-spacing: 0.4px; }
+    .memo { font-size: 13px; color: var(--hint); line-height: 1.4; margin-top: 6px; }
+    .list { display: flex; flex-direction: column; gap: 8px; }
+    .player-item { display: flex; justify-content: space-between; align-items: center; padding: 10px 12px; border-radius: 12px; background: var(--bg); font-size: 14px; }
+    .player-dead { opacity: 0.45; text-decoration: line-through; }
+    .feed-msg { background: var(--bg); border-radius: 12px; padding: 10px 12px; border: 1px solid var(--border); }
+    .feed-head { display: flex; justify-content: space-between; font-size: 12px; color: var(--hint); margin-bottom: 4px; }
+    .feed-text { font-size: 15px; font-weight: 600; word-break: break-word; }
+    .reactions { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+    .react-btn { width: auto; padding: 4px 9px; border-radius: 999px; font-size: 12px; font-weight: 600; background: var(--sec-bg); color: var(--text); border: 1px solid var(--border); }
+    .react-btn.active { border-color: var(--btn); background: rgba(51,144,236,0.2); }
+    .timer-bar { display: flex; justify-content: space-between; align-items: center; padding: 10px 14px; border-radius: 12px; background: var(--sec-bg); font-weight: 700; font-size: 14px; }
+    .timer-num { color: var(--warn); font-variant-numeric: tabular-nums; font-size: 16px; }
+    .chat-box { max-height: 180px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; }
+    .chat-line { font-size: 13px; background: var(--bg); padding: 7px 10px; border-radius: 10px; }
+    .vote-btn { text-align: left; display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+    .hidden { display: none !important; }
+    .pill-group { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .pill { padding: 10px; border-radius: 12px; border: 1px solid var(--border); background: var(--bg); color: var(--text); font-size: 13px; font-weight: 600; text-align: center; cursor: pointer; }
+    .pill.selected { border-color: var(--btn); background: rgba(51,144,236,0.18); color: var(--btn); }
+  </style>
+</head>
+<body>
+<div class="container">
+  <div id="screen-home" class="card">
+    <h1>🎭 ЛАРПЕР</h1>
+    <p class="sub" style="margin: 6px 0 16px;">Вычисли самозванца по ассоциациям</p>
+    <div style="margin-bottom: 12px;">
+      <label style="font-size:12px; color:var(--hint); display:block; margin-bottom:4px;">Твой никнейм</label>
+      <input id="input-nick" type="text" maxlength="18" placeholder="Введи имя..." />
+    </div>
+    <button onclick="createRoom()" style="margin-bottom: 14px;">Создать комнату</button>
+    <div style="border-top: 1px solid var(--border); padding-top: 14px;">
+      <label style="font-size:12px; color:var(--hint); display:block; margin-bottom:4px;">Или войти по коду</label>
+      <div class="row">
+        <input id="input-code" type="tel" maxlength="4" placeholder="0000" style="text-align:center; font-weight:800; letter-spacing:3px;" />
+        <button onclick="joinRoom()">Войти</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="screen-lobby" class="hidden" style="display:flex; flex-direction:column; gap:12px;">
+    <div class="card" style="text-align:center;">
+      <span class="sub">Код комнаты</span>
+      <div id="lobby-code" style="font-size:34px; font-weight:900; letter-spacing:6px; margin:4px 0;">----</div>
+      <span class="sub">От 3 игроков для старта</span>
+    </div>
+
+    <div id="host-settings" class="card hidden">
+      <h2>Настройки игры</h2>
+      <div style="margin-bottom:12px;">
+        <span style="font-size:12px; color:var(--hint); display:block; margin-bottom:6px;">Кругов ассоциаций:</span>
+        <div class="pill-group" id="rounds-pills">
+          <div class="pill selected" data-val="1" onclick="selectSetting('rounds', 1)">1 круг</div>
+          <div class="pill" data-val="2" onclick="selectSetting('rounds', 2)">2 круга</div>
+        </div>
+      </div>
+      <div>
+        <span style="font-size:12px; color:var(--hint); display:block; margin-bottom:6px;">Тема слов:</span>
+        <div class="pill-group" id="topic-pills">
+          <div class="pill selected" data-val="games" onclick="selectSetting('topic', 'games')">🎮 Игры</div>
+          <div class="pill" data-val="school" onclick="selectSetting('topic', 'school')">🎒 Школа</div>
+          <div class="pill" data-val="random" onclick="selectSetting('topic', 'random')">🎲 Случайное</div>
+          <div class="pill" data-val="memes" onclick="selectSetting('topic', 'memes')">🗿 Локальные мемы</div>
+        </div>
+      </div>
+    </div>
+
+    <div id="guest-settings" class="card hidden">
+      <div class="sub">Хост настраивает партию...</div>
+      <div id="guest-settings-info" style="text-align:center; font-weight:700; margin-top:6px;"></div>
+    </div>
+
+    <div class="card">
+      <h2>Игроки (<span id="players-count">0</span>)</h2>
+      <div id="lobby-players" class="list"></div>
+    </div>
+
+    <button id="btn-start" class="hidden" onclick="startGame()">Начать игру</button>
+    <button class="btn-sec" onclick="leaveRoom()">Выйти из комнаты</button>
+  </div>
+
+  <div id="screen-game" class="hidden" style="display:flex; flex-direction:column; gap:12px;">
+    <div class="timer-bar">
+      <span id="phase-label">Раунд</span>
+      <span class="timer-num" id="timer-display">45с</span>
+    </div>
+
+    <div id="role-card" class="role-box">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <span id="role-badge" class="badge">РОЛЬ</span>
+        <span id="order-badge" style="font-size:12px; font-weight:700; color:var(--hint);">Ты 1-й в очереди</span>
+      </div>
+      <div id="secret-word-box" class="word-big">СЛОВО</div>
+      <div id="role-memo" class="memo"></div>
+    </div>
+
+    <div id="phase-intro" class="card hidden" style="text-align:center;">
+      <p style="font-size:14px; margin-bottom:10px;">Запомни свою роль и очередь хода. Скоро старт!</p>
+      <button id="btn-skip-intro" class="hidden" onclick="forceNextPhase()">Начать ходы сейчас</button>
+    </div>
+
+    <div id="phase-turns" class="hidden" style="display:flex; flex-direction:column; gap:12px;">
+      <div id="turn-status-card" class="card">
+        <div id="turn-who" style="font-weight:700; font-size:15px; margin-bottom:8px;">Сейчас ходит: ...</div>
+        <div id="my-turn-controls" class="hidden">
+          <div class="row">
+            <input id="input-assoc" type="text" maxlength="40" placeholder="Твоя ассоциация..." onkeydown="if(event.key==='Enter')submitAssociation()" />
+            <button style="max-width:110px;" onclick="submitAssociation()">Готов</button>
+          </div>
+          <div id="assoc-error" style="color:var(--danger); font-size:12px; margin-top:6px;" class="hidden">Нельзя писать само загаданное слово!</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Лента ассоциаций</h2>
+        <div id="assoc-feed" class="list">
+          <div class="sub">Пока пусто...</div>
+        </div>
+      </div>
+    </div>
+
+    <div id="phase-vote" class="hidden" style="display:flex; flex-direction:column; gap:12px;">
+      <div class="card">
+        <h2>💬 Мини-чат споров</h2>
+        <div id="chat-feed" class="chat-box"></div>
+        <div id="chat-controls" class="row">
+          <input id="input-chat" type="text" maxlength="100" placeholder="Кто подозрительный?" onkeydown="if(event.key==='Enter')sendChat()" />
+          <button style="max-width:90px;" onclick="sendChat()">Отпр.</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>🗳 Тайное голосование за Ларпера</h2>
+        <div id="vote-list"></div>
+        <button id="btn-skip-vote" class="btn-sec" style="margin-top:6px;" onclick="castVote('SKIP')">Пропустить голосование</button>
+        <div id="vote-status" class="sub" style="margin-top:8px;"></div>
+      </div>
+    </div>
+
+    <div id="phase-lastchance" class="card hidden">
+      <h2 style="color:var(--danger);">⚡ Ларпер раскрыт! Последний шанс</h2>
+      <p id="lastchance-desc" style="font-size:14px; margin-bottom:12px;"></p>
+      <div id="lastchance-controls" class="hidden">
+        <input id="input-guess" type="text" maxlength="35" placeholder="Введи секретное слово..." style="margin-bottom:8px;" onkeydown="if(event.key==='Enter')submitLastChance()" />
+        <button class="btn-danger" onclick="submitLastChance()">Угадать слово</button>
+      </div>
+    </div>
+
+    <div id="screen-end" class="card hidden" style="text-align:center;">
+      <h1 id="end-title" style="margin-bottom:8px;">Победа!</h1>
+      <p id="end-desc" style="font-size:14px; margin-bottom:14px;"></p>
+      <div id="end-reveal" class="role-box" style="margin-bottom:14px;"></div>
+      <button id="btn-restart" class="hidden" onclick="backToLobby()">Вернуться в лобби</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const firebaseConfig = {
+  apiKey: "AIzaSyC13WKtJ90J-gEanvdVjQx68XEn6XOUEWU",
+  authDomain: "larper-3c5e1.firebaseapp.com",
+  databaseURL: "https://larper-3c5e1-default-rtdb.firebaseio.com",
+  projectId: "larper-3c5e1",
+  storageBucket: "larper-3c5e1.firebasestorage.app",
+  messagingSenderId: "402645959784",
+  appId: "1:402645959784:web:ae7c5bd4c42fdd5302e7dd"
+};
+firebase.initializeApp(firebaseConfig);
+const db = firebase.database();
+
+const DICT = {
+  games: [
+    { word: "Minecraft", hint: "Кубический мир" },
+    { word: "Dota 2", hint: "Древние и линии" },
+    { word: "Counter-Strike", hint: "Обезвреживание заряда" },
+    { word: "Among Us", hint: "Люк и саботаж" },
+    { word: "GTA V", hint: "Три героя" },
+    { word: "Ведьмак 3", hint: "Два меча" },
+    { word: "Cyberpunk 2077", hint: "Неоновый мегаполис" },
+    { word: "Terraria", hint: "Двухмерная песочница" },
+    { word: "Roblox", hint: "Платформа режимов" },
+    { word: "Brawl Stars", hint: "Арена бойцов" },
+    { word: "Genshin Impact", hint: "Семь стихий" },
+    { word: "Skyrim", hint: "Крик дракона" },
+    { word: "Dark Souls", hint: "Костёр и перекат" },
+    { word: "Portal", hint: "Две дыры" },
+    { word: "Half-Life", hint: "Монтировка физика" },
+    { word: "The Last of Us", hint: "Споры и иммунитет" },
+    { word: "Red Dead Redemption", hint: "Дикий Запад" },
+    { word: "God of War", hint: "Спартанец и сын" },
+    { word: "Fortnite", hint: "Стройка под огнём" },
+    { word: "PUBG", hint: "Сковорода и зона" },
+    { word: "Valorant", hint: "Агенты со способностями" },
+    { word: "Overwatch", hint: "Груз и герои" },
+    { word: "World of Warcraft", hint: "Орда и Альянс" },
+    { word: "Fallout", hint: "Убежище и крышки" },
+    { word: "S.T.A.L.K.E.R.", hint: "Аномалии и болт" },
+    { word: "Metro Exodus", hint: "Поезд сквозь руины" },
+    { word: "Undertale", hint: "Пощада монстрам" },
+    { word: "Hollow Knight", hint: "Подземное королевство жуков" },
+    { word: "Cuphead", hint: "Мультфильм тридцатых" },
+    { word: "FNAF", hint: "Ночной охранник" },
+    { word: "Phasmophobia", hint: "Датчик призраков" },
+    { word: "Lethal Company", hint: "Сбор металлолома" },
+    { word: "Rust", hint: "Камень и рейд" },
+    { word: "DayZ", hint: "Выживание после эпидемии" },
+    { word: "Subnautica", hint: "Океан чужой планеты" },
+    { word: "The Sims", hint: "Зелёный кристалл" },
+    { word: "FIFA", hint: "Виртуальный газон" },
+    { word: "Mortal Kombat", hint: "Добивание на арене" },
+    { word: "Need for Speed", hint: "Ночной стритрейсинг" },
+    { word: "Geometry Dash", hint: "Прыжки под ритм" }
+  ],
+  school: [
+    { word: "Дневник", hint: "Красная паста" },
+    { word: "Контрольная", hint: "Двойной листочек" },
+    { word: "Шпаргалка", hint: "Спрятанный текст" },
+    { word: "Перемена", hint: "Шум в коридоре" },
+    { word: "Столовая", hint: "Запах выпечки" },
+    { word: "Физкультура", hint: "Сменная форма" },
+    { word: "Директор", hint: "Главный кабинет" },
+    { word: "Мел", hint: "Белая пыль" },
+    { word: "Аттестат", hint: "Итог обучения" },
+    { word: "ЕГЭ", hint: "Камеры и бланки" },
+    { word: "Олимпиада", hint: "Сложные задачи" },
+    { word: "Парта", hint: "Царапины на дереве" },
+    { word: "Рюкзак", hint: "Тяжёлые лямки" },
+    { word: "Линейка", hint: "Деления и сантиметры" },
+    { word: "Циркуль", hint: "Острая игла" },
+    { word: "Глобус", hint: "Ось вращения" },
+    { word: "Микроскоп", hint: "Увеличение клетки" },
+    { word: "Реферат", hint: "Титульный лист" },
+    { word: "Каникулы", hint: "Свободные дни" },
+    { word: "Звонок", hint: "Резкий сигнал" },
+    { word: "Сменка", hint: "Мешок у входа" },
+    { word: "Гардероб", hint: "Номерки на вешалках" },
+    { word: "Указка", hint: "Длинная палочка" },
+    { word: "Прогул", hint: "Пустое место" },
+    { word: "Репетитор", hint: "Дополнительные занятия" },
+    { word: "Выпускной", hint: "Ленты и вальс" },
+    { word: "Сочинение", hint: "Рассуждение по тексту" },
+    { word: "Формула", hint: "Буквы и знаки" },
+    { word: "Атлас", hint: "Сборник карт" },
+    { word: "Классный час", hint: "Разговор с руководителем" },
+    { word: "Дежурный", hint: "Мокрая тряпка" },
+    { word: "Родительское собрание", hint: "Вечерний визит" },
+    { word: "Тетрадь", hint: "Поля и клетки" },
+    { word: "Ластик", hint: "Резиновая крошка" },
+    { word: "Пенал", hint: "Молния и ручки" }
+  ],
+  random: [
+    { word: "Метро", hint: "Подземные тоннели" },
+    { word: "Космос", hint: "Невесомость и вакуум" },
+    { word: "Пицца", hint: "Треугольные куски" },
+    { word: "Кактус", hint: "Колючки в горшке" },
+    { word: "Зонт", hint: "Спицы против ливня" },
+    { word: "Компас", hint: "Магнитная стрелка" },
+    { word: "Пингвин", hint: "Птица во фраке" },
+    { word: "Вулкан", hint: "Кратер и лава" },
+    { word: "Лифт", hint: "Тросы в шахте" },
+    { word: "Шахматы", hint: "Шестьдесят четыре клетки" },
+    { word: "Гитарная струна", hint: "Вибрация звука" },
+    { word: "Маяк", hint: "Луч в тумане" },
+    { word: "Светофор", hint: "Три сигнала" },
+    { word: "Холодильник", hint: "Ночной свет" },
+    { word: "Пылесос", hint: "Шумная уборка" },
+    { word: "Качели", hint: "Маятник во дворе" },
+    { word: "Палатка", hint: "Колышки и тент" },
+    { word: "Снеговик", hint: "Три кома" },
+    { word: "Кофе", hint: "Утренняя бодрость" },
+    { word: "Берлога", hint: "Зимний сон" },
+    { word: "Пароль", hint: "Секретная комбинация" },
+    { word: "Зеркало", hint: "Обратное отражение" },
+    { word: "Песочные часы", hint: "Сыпучее время" },
+    { word: "Фейерверк", hint: "Искры в небе" },
+    { word: "Батут", hint: "Пружины и прыжок" },
+    { word: "Динозавр", hint: "Древние кости" },
+    { word: "Подводная лодка", hint: "Перископ и глубина" },
+    { word: "Шаурма", hint: "Свёрток в лаваше" },
+    { word: "Кроссовки", hint: "Шнурки и подошва" },
+    { word: "Наушники", hint: "Изоляция от шума" },
+    { word: "Календарь", hint: "Листы месяцев" },
+    { word: "Фонарик", hint: "Батарейки и луч" },
+    { word: "Чемодан", hint: "Колёсики в аэропорту" },
+    { word: "Аквариум", hint: "Стеклянный водоём" },
+    { word: "Мост", hint: "Опоры над водой" }
+  ],
+  memes: [
+    { word: "Дидикама", hint: "Мыс" },
+    { word: "Сигма", hint: "Одинокий волк" },
+    { word: "Скуф", hint: "Диван и танки" },
+    { word: "Альтушка", hint: "Чёрный стиль" },
+    { word: "Тюбик", hint: "Странный парень" },
+    { word: "Масик", hint: "Заботливый парень" },
+    { word: "Чечик", hint: "Обычный тип" },
+    { word: "Штрих", hint: "Опасный тип" },
+    { word: "Кринж", hint: "Испанский стыд" },
+    { word: "Вайб", hint: "Общая атмосфера" },
+    { word: "Чиназес", hint: "Полный кайф" },
+    { word: "Бомбардиро Крокодило", hint: "Итальянский абсурд" },
+    { word: "Скибиди", hint: "Поющая голова" },
+    { word: "Мелстрой", hint: "Стримы и задания" },
+    { word: "Литвин", hint: "Сожжённая машина" },
+    { word: "Папич", hint: "Винницкий критик" },
+    { word: "Рикролл", hint: "Неожиданный клип" },
+    { word: "Душнила", hint: "Нудные поправки" },
+    { word: "База", hint: "Чистая правда" },
+    { word: "Имба", hint: "Слишком сильно" },
+    { word: "Нерф", hint: "Ослабление силы" },
+    { word: "Рандом", hint: "Слепой случай" },
+    { word: "Пранк", hint: "Розыгрыш на камеру" },
+    { word: "Флекс", hint: "Хвастовство и танец" },
+    { word: "Хайп", hint: "Шумиха вокруг" },
+    { word: "Рофл", hint: "Громкая шутка" },
+    { word: "Абуз", hint: "Поиск лазейки" },
+    { word: "Троллинг", hint: "Провокация в чате" },
+    { word: "Чилл", hint: "Полный расслабон" },
+    { word: "Краш", hint: "Тайная симпатия" }
+  ]
+};
+
+const TOPIC_NAMES = { games: "Игры", school: "Школа", random: "Случайное", memes: "Локальные мемы" };
+const REACTIONS = ["🤔", "👍", "😂", "👀"];
+
+const tg = window.Telegram?.WebApp;
+if (tg) {
+  tg.ready();
+  tg.expand();
+}
+
+let myId = localStorage.getItem("larper_uid");
+if (!myId) {
+  myId = "u_" + Math.random().toString(36).substring(2, 10);
+  localStorage.setItem("larper_uid", myId);
+}
+let currentRoom = null;
+let roomRef = null;
+let roomData = null;
+let timerInterval = null;
+
+const savedNick = localStorage.getItem("larper_nick");
+const tgUser = tg?.initDataUnsafe?.user;
+if (tgUser && tgUser.first_name) {
+  document.getElementById("input-nick").value = tgUser.first_name + (tgUser.last_name ? " " + tgUser.last_name[0] + "." : "");
+} else if (savedNick) {
+  document.getElementById("input-nick").value = savedNick;
+}
+
+function getNick() {
+  const val = document.getElementById("input-nick").value.trim();
+  if (!val) { alert("Введи никнейм!"); return null; }
+  localStorage.setItem("larper_nick", val);
+  return val;
+}
+
+async function createRoom() {
+  const nick = getNick();
+  if (!nick) return;
+  const code = String(Math.floor(1000 + Math.random() * 9000));
+  const initialData = {
+    code,
+    hostId: myId,
+    status: "lobby",
+    settings: { rounds: 1, topic: "games" },
+    players: {
+      [myId]: { id: myId, nick, alive: true, joinedAt: Date.now() }
+    }
+  };
+  await db.ref("rooms/" + code).set(initialData);
+  subscribeRoom(code);
+}
+
+async function joinRoom() {
+  const nick = getNick();
+  if (!nick) return;
+  const code = document.getElementById("input-code").value.trim();
+  if (code.length !== 4) { alert("Код должен состоять из 4 цифр"); return; }
+  const snap = await db.ref("rooms/" + code).once("value");
+  if (!snap.exists()) { alert("Комната не найдена"); return; }
+  const data = snap.val();
+  if (data.status !== "lobby" && !data.players?.[myId]) {
+    alert("Игра уже идёт!"); return;
+  }
+  await db.ref(`rooms/${code}/players/${myId}`).update({
+    id: myId, nick, alive: true, joinedAt: Date.now()
+  });
+  subscribeRoom(code);
+}
+
+function subscribeRoom(code) {
+  currentRoom = code;
+  if (roomRef) roomRef.off();
+  roomRef = db.ref("rooms/" + code);
+  roomRef.on("value", (snap) => {
+    if (!snap.exists()) {
+      alert("Комната закрыта");
+      location.reload();
+      return;
+    }
+    roomData = snap.val();
+    render();
+  });
+  startTimerLoop();
+}
+
+async function leaveRoom() {
+  if (!currentRoom || !roomData) return;
+  if (roomData.hostId === myId) {
+    await db.ref("rooms/" + currentRoom).remove();
+  } else {
+    await db.ref(`rooms/${currentRoom}/players/${myId}`).remove();
+  }
+  if (roomRef) roomRef.off();
+  currentRoom = null;
+  roomData = null;
+  showScreen("screen-home");
+}
+
+function selectSetting(key, val) {
+  if (!roomData || roomData.hostId !== myId) return;
+  db.ref(`rooms/${currentRoom}/settings/${key}`).set(val);
+}
+
+async function startGame() {
+  const players = Object.values(roomData.players || {});
+  if (players.length < 3) { alert("Нужно минимум 3 игрока!"); return; }
+
+  const topic = roomData.settings?.topic || "games";
+  const pool = DICT[topic] || DICT.games;
+  const chosen = pool[Math.floor(Math.random() * pool.length)];
+
+  const shuffled = [...players].sort(() => Math.random() - 0.5);
+  const turnOrder = shuffled.map(p => p.id);
+  const larperId = turnOrder[Math.floor(Math.random() * turnOrder.length)];
+
+  const updatedPlayers = {};
+  players.forEach(p => {
+    updatedPlayers[p.id] = {
+      ...p,
+      alive: true,
+      role: p.id === larperId ? "larper" : "civil"
+    };
+  });
+
+  await db.ref("rooms/" + currentRoom).update({
+    status: "playing",
+    phase: "intro",
+    phaseEndsAt: Date.now() + 8000,
+    secretWord: chosen.word,
+    secretHint: chosen.hint,
+    larperId,
+    turnOrder,
+    currentRound: 1,
+    currentTurnIdx: 0,
+    players: updatedPlayers,
+    messages: null,
+    chat: null,
+    votes: null,
+    winner: null,
+    winReason: null,
+    lastKickedInfo: null
+  });
+}
+
+function getAliveOrder() {
+  if (!roomData || !roomData.turnOrder) return [];
+  return roomData.turnOrder.filter(uid => roomData.players?.[uid]?.alive);
+}
+
+async function forceNextPhase() {
+  if (roomData.hostId !== myId) return;
+  await db.ref("rooms/" + currentRoom).update({
+    phase: "turns",
+    currentTurnIdx: 0,
+    phaseEndsAt: Date.now() + 45000
+  });
+}
+
+async function submitAssociation() {
+  const input = document.getElementById("input-assoc");
+  const errEl = document.getElementById("assoc-error");
+  const text = input.value.trim();
+  if (!text) return;
+
+  const cleanText = text.toLowerCase().replace(/[^a-zа-яё0-9]/gi, "");
+  const cleanSecret = roomData.secretWord.toLowerCase().replace(/[^a-zа-яё0-9]/gi, "");
+  if (cleanText.includes(cleanSecret) && cleanSecret.length > 0) {
+    errEl.classList.remove("hidden");
+    return;
+  }
+  errEl.classList.add("hidden");
+
+  const msgId = "m_" + Date.now() + "_" + myId;
+  await db.ref(`rooms/${currentRoom}/messages/${msgId}`).set({
+    id: msgId,
+    uid: myId,
+    nick: roomData.players[myId].nick,
+    round: roomData.currentRound,
+    text,
+    reactions: {}
+  });
+  input.value = "";
+  await advanceTurn(false);
+}
+
+async function advanceTurn(wasAfk) {
+  const aliveOrder = getAliveOrder();
+  const maxRounds = roomData.settings?.rounds || 1;
+  let nextIdx = (roomData.currentTurnIdx || 0) + 1;
+  let nextRound = roomData.currentRound || 1;
+
+  if (wasAfk) {
+    const afkUid = aliveOrder[roomData.currentTurnIdx];
+    if (afkUid) {
+      const msgId = "m_" + Date.now() + "_afk";
+      await db.ref(`rooms/${currentRoom}/messages/${msgId}`).set({
+        id: msgId,
+        uid: afkUid,
+        nick: roomData.players[afkUid]?.nick || "Игрок",
+        round: nextRound,
+        text: "⏰ [Пропуск хода — АФК]",
+        reactions: {}
+      });
+    }
+  }
+
+  if (nextIdx >= aliveOrder.length) {
+    if (nextRound < maxRounds) {
+      nextRound += 1;
+      nextIdx = 0;
+    } else {
+      await db.ref("rooms/" + currentRoom).update({
+        phase: "vote",
+        votes: null,
+        phaseEndsAt: Date.now() + 30000
+      });
+      return;
+    }
+  }
+
+  await db.ref("rooms/" + currentRoom).update({
+    currentRound: nextRound,
+    currentTurnIdx: nextIdx,
+    phaseEndsAt: Date.now() + 45000
+  });
+}
+
+function toggleReaction(msgId, emoji) {
+  const ref = db.ref(`rooms/${currentRoom}/messages/${msgId}/reactions/${emoji}/${myId}`);
+  ref.once("value", snap => {
+    if (snap.exists()) ref.remove();
+    else ref.set(true);
+  });
+}
+
+async function sendChat() {
+  if (!roomData.players?.[myId]?.alive) return;
+  const input = document.getElementById("input-chat");
+  const text = input.value.trim();
+  if (!text) return;
+  input.value = "";
+  await db.ref(`rooms/${currentRoom}/chat`).push({
+    nick: roomData.players[myId].nick,
+    text
+  });
+}
+
+async function castVote(targetId) {
+  if (!roomData.players?.[myId]?.alive) return;
+  await db.ref(`rooms/${currentRoom}/votes/${myId}`).set(targetId);
+
+  const snap = await db.ref(`rooms/${currentRoom}/votes`).once("value");
+  const votes = snap.val() || {};
+  const alive = getAliveOrder();
+  if (Object.keys(votes).length >= alive.length && roomData.hostId === myId) {
+    resolveVotes();
+  }
+}
+
+async function resolveVotes() {
+  if (roomData.phase !== "vote") return;
+  const votes = roomData.votes || {};
+  const counts = {};
+  Object.values(votes).forEach(t => {
+    counts[t] = (counts[t] || 0) + 1;
+  });
+
+  let maxVotes = 0;
+  let candidate = "SKIP";
+  let tie = false;
+
+  for (const [target, count] of Object.entries(counts)) {
+    if (count > maxVotes) {
+      maxVotes = count;
+      candidate = target;
+      tie = false;
+    } else if (count === maxVotes) {
+      tie = true;
+    }
+  }
+
+  if (tie || candidate === "SKIP" || !roomData.players?.[candidate]) {
+    await db.ref("rooms/" + currentRoom).update({
+      phase: "turns",
+      currentTurnIdx: 0,
+      votes: null,
+      phaseEndsAt: Date.now() + 45000
+    });
+    return;
+  }
+
+  if (candidate === roomData.larperId) {
+    await db.ref("rooms/" + currentRoom).update({
+      phase: "lastchance",
+      phaseEndsAt: Date.now() + 25000
+    });
+  } else {
+    await db.ref(`rooms/${currentRoom}/players/${candidate}/alive`).set(false);
+    const updatedAlive = roomData.turnOrder.filter(uid => uid !== candidate && roomData.players[uid]?.alive);
+
+    if (updatedAlive.length <= 2) {
+      await db.ref("rooms/" + currentRoom).update({
+        phase: "end",
+        winner: "larper",
+        winReason: `Выгнан мирный ${roomData.players[candidate].nick}. Осталось двое — Ларпер победил!`
+      });
+    } else {
+      await db.ref("rooms/" + currentRoom).update({
+        phase: "turns",
+        currentTurnIdx: 0,
+        votes: null,
+        lastKickedInfo: `Выгнан ${roomData.players[candidate].nick} — он был МИРНЫМ!`,
+        phaseEndsAt: Date.now() + 45000
+      });
+    }
+  }
+}
+
+async function submitLastChance() {
+  if (myId !== roomData.larperId) return;
+  const guess = document.getElementById("input-guess").value.trim().toLowerCase();
+  const secret = roomData.secretWord.trim().toLowerCase();
+  if (!guess) return;
+
+  if (guess === secret) {
+    await db.ref("rooms/" + currentRoom).update({
+      phase: "end",
+      winner: "larper",
+      winReason: `Ларпера вычислили, но он использовал Последний шанс и угадал слово «${roomData.secretWord}»!`
+    });
+  } else {
+    await db.ref("rooms/" + currentRoom).update({
+      phase: "end",
+      winner: "civil",
+      winReason: `Ларпер назвал «${guess}» и ошибся! Слово было «${roomData.secretWord}». Победа Мирных!`
+    });
+  }
+}
+
+async function backToLobby() {
+  if (roomData.hostId !== myId) return;
+  await db.ref("rooms/" + currentRoom).update({
+    status: "lobby",
+    phase: null,
+    messages: null,
+    chat: null,
+    votes: null,
+    lastKickedInfo: null
+  });
+}
+
+function startTimerLoop() {
+  if (timerInterval) clearInterval(timerInterval);
+  timerInterval = setInterval(() => {
+    if (!roomData || roomData.status !== "playing") return;
+    const now = Date.now();
+    const left = Math.max(0, Math.ceil(((roomData.phaseEndsAt || now) - now) / 1000));
+    document.getElementById("timer-display").innerText = left + "с";
+
+    if (left === 0 && roomData.hostId === myId) {
+      if (roomData.phase === "intro") {
+        forceNextPhase();
+      } else if (roomData.phase === "turns") {
+        advanceTurn(true);
+      } else if (roomData.phase === "vote") {
+        resolveVotes();
+      } else if (roomData.phase === "lastchance") {
+        db.ref("rooms/" + currentRoom).update({
+          phase: "end",
+          winner: "civil",
+          winReason: `Время на Последний шанс вышло! Слово было «${roomData.secretWord}». Победа Мирных!`
+        });
+      }
+    }
+  }, 500);
+}
+
+function showScreen(id) {
+  ["screen-home", "screen-lobby", "screen-game"].forEach(s => {
+    document.getElementById(s).classList.add("hidden");
+  });
+  document.getElementById(id).classList.remove("hidden");
+}
+
+function render() {
+  if (!roomData) return;
+
+  if (roomData.status === "lobby") {
+    showScreen("screen-lobby");
+    document.getElementById("lobby-code").innerText = roomData.code;
+    const isHost = roomData.hostId === myId;
+    document.getElementById("host-settings").classList.toggle("hidden", !isHost);
+    document.getElementById("guest-settings").classList.toggle("hidden", isHost);
+    document.getElementById("btn-start").classList.toggle("hidden", !isHost);
+
+    const rVal = roomData.settings?.rounds || 1;
+    const tVal = roomData.settings?.topic || "games";
+    document.querySelectorAll("#rounds-pills .pill").forEach(el => {
+      el.classList.toggle("selected", Number(el.dataset.val) === rVal);
+    });
+    document.querySelectorAll("#topic-pills .pill").forEach(el => {
+      el.classList.toggle("selected", el.dataset.val === tVal);
+    });
+    document.getElementById("guest-settings-info").innerText =
+      `Кругов: ${rVal} • Тема: ${TOPIC_NAMES[tVal] || tVal}`;
+
+    const players = Object.values(roomData.players || {});
+    document.getElementById("players-count").innerText = players.length;
+    document.getElementById("lobby-players").innerHTML = players.map(p => `
+      <div class="player-item">
+        <span>${escapeHtml(p.nick)} ${p.id === myId ? "(Ты)" : ""}</span>
+        ${p.id === roomData.hostId ? '<span class="badge">Хост</span>' : ""}
+      </div>
+    `).join("");
+    return;
+  }
+
+  showScreen("screen-game");
+  const me = roomData.players?.[myId];
+  const isLarper = me?.role === "larper";
+  const aliveOrder = getAliveOrder();
+  const myOrderIdx = (roomData.turnOrder || []).indexOf(myId);
+
+  const roleCard = document.getElementById("role-card");
+  const roleBadge = document.getElementById("role-badge");
+  const wordBox = document.getElementById("secret-word-box");
+  const memoBox = document.getElementById("role-memo");
+
+  roleCard.className = "role-box " + (isLarper ? "role-larper" : "role-civil");
+  roleBadge.className = "badge " + (isLarper ? "badge-larper" : "badge-civil");
+  roleBadge.innerText = isLarper ? "🎭 ТЫ — ЛАРПЕР" : "🛡 ТЫ — МИРНЫЙ";
+  document.getElementById("order-badge").innerText = myOrderIdx >= 0 ? `Ты ${myOrderIdx + 1}-й в очереди` : "Наблюдатель";
+
+  if (isLarper) {
+    if (myOrderIdx === 0) {
+      wordBox.innerText = `Подсказка: ${roomData.secretHint}`;
+    } else {
+      wordBox.innerText = "Подсказки нет (ты не 1-й)";
+    }
+    memoBox.innerText = "Притворись своим и не спались. Пиши общие ассоциации, вычисляй слово по чужим ответам и выживи на голосовании.";
+  } else {
+    wordBox.innerText = `Слово: ${roomData.secretWord}`;
+    memoBox.innerText = "Вычисли Ларпера. Пиши ассоциации к слову так, чтобы свои поняли, что ты в теме, но Ларпер не угадал слово.";
+  }
+
+  ["phase-intro", "phase-turns", "phase-vote", "phase-lastchance", "screen-end"].forEach(p => {
+    document.getElementById(p).classList.add("hidden");
+  });
+
+  if (roomData.phase === "intro") {
+    document.getElementById("phase-label").innerText = "Знакомство с ролью";
+    document.getElementById("phase-intro").classList.remove("hidden");
+    document.getElementById("btn-skip-intro").classList.toggle("hidden", roomData.hostId !== myId);
+  }
+
+  if (roomData.phase === "turns") {
+    document.getElementById("phase-label").innerText = `Круг ${roomData.currentRound} из ${roomData.settings?.rounds || 1}`;
+    document.getElementById("phase-turns").classList.remove("hidden");
+
+    const activeUid = aliveOrder[roomData.currentTurnIdx];
+    const activePlayer = roomData.players?.[activeUid];
+    const isMyTurn = activeUid === myId && me?.alive;
+
+    let statusText = `Сейчас ходит: ${activePlayer ? escapeHtml(activePlayer.nick) : "..."}`;
+    if (roomData.lastKickedInfo) {
+      statusText = `${roomData.lastKickedInfo}
+${statusText}`;
+    }
+    document.getElementById("turn-who").innerText = statusText;
+    document.getElementById("my-turn-controls").classList.toggle("hidden", !isMyTurn);
+
+    const msgs = Object.values(roomData.messages || {});
+    const feedEl = document.getElementById("assoc-feed");
+    if (msgs.length === 0) {
+      feedEl.innerHTML = `<div class="sub">Ждём первую ассоциацию...</div>`;
+    } else {
+      feedEl.innerHTML = msgs.map(m => {
+        const reactsHtml = REACTIONS.map(em => {
+          const users = m.reactions?.[em] ? Object.keys(m.reactions[em]) : [];
+          const activeClass = users.includes(myId) ? "active" : "";
+          return `<button class="react-btn ${activeClass}" onclick="toggleReaction('${m.id}', '${em}')">${em} ${users.length || ""}</button>`;
+        }).join("");
+        return `
+          <div class="feed-msg">
+            <div class="feed-head">
+              <span><b>${escapeHtml(m.nick)}</b></span>
+              <span>Круг ${m.round}</span>
+            </div>
+            <div class="feed-text">${escapeHtml(m.text)}</div>
+            <div class="reactions">${reactsHtml}</div>
+          </div>
+        `;
+      }).join("");
+    }
+  }
+
+  if (roomData.phase === "vote") {
+    document.getElementById("phase-label").innerText = "Обсуждение и голосование";
+    document.getElementById("phase-vote").classList.remove("hidden");
+
+    const chatMsgs = Object.values(roomData.chat || {});
+    const chatBox = document.getElementById("chat-feed");
+    chatBox.innerHTML = chatMsgs.map(c => `<div class="chat-line"><b>${escapeHtml(c.nick)}:</b> ${escapeHtml(c.text)}</div>`).join("");
+    chatBox.scrollTop = chatBox.scrollHeight;
+    document.getElementById("chat-controls").classList.toggle("hidden", !me?.alive);
+
+    const votes = roomData.votes || {};
+    const myVote = votes[myId];
+    const voteList = document.getElementById("vote-list");
+
+    if (!me?.alive) {
+      voteList.innerHTML = `<div class="sub">Ты выбыл и наблюдаешь за голосованием.</div>`;
+      document.getElementById("btn-skip-vote").classList.add("hidden");
+    } else {
+      document.getElementById("btn-skip-vote").classList.remove("hidden");
+      voteList.innerHTML = aliveOrder.filter(uid => uid !== myId).map(uid => {
+        const p = roomData.players[uid];
+        const selected = myVote === uid ? "btn-danger" : "btn-sec";
+        return `<button class="vote-btn ${selected}" onclick="castVote('${uid}')">
+          <span>${escapeHtml(p.nick)}</span>
+          <span>${myVote === uid ? "✓ Твой голос" : "Выгнать"}</span>
+        </button>`;
+      }).join("");
+      document.getElementById("btn-skip-vote").className = myVote === "SKIP" ? "btn-success" : "btn-sec";
+    }
+    document.getElementById("vote-status").innerText = `Проголосовало: ${Object.keys(votes).length} из ${aliveOrder.length}`;
+  }
+
+  if (roomData.phase === "lastchance") {
+    document.getElementById("phase-label").innerText = "Последний шанс";
+    document.getElementById("phase-lastchance").classList.remove("hidden");
+    const larperNick = roomData.players?.[roomData.larperId]?.nick || "Ларпер";
+    document.getElementById("lastchance-desc").innerText = isLarper
+      ? "Тебя раскрыли на голосовании! У тебя есть 1 попытка угадать секретное слово и вырвать победу."
+      : `Игроки вычислили Ларпера (${larperNick})! Сейчас он пытается угадать секретное слово...`;
+    document.getElementById("lastchance-controls").classList.toggle("hidden", !isLarper);
+  }
+
+  if (roomData.phase === "end") {
+    document.getElementById("phase-label").innerText = "Финал";
+    document.getElementById("screen-end").classList.remove("hidden");
+    document.getElementById("end-title").innerText = roomData.winner === "larper" ? "🎭 Победа Ларпера!" : "🛡 Победа Мирных!";
+    document.getElementById("end-desc").innerText = roomData.winReason || "";
+    const larperNick = roomData.players?.[roomData.larperId]?.nick || "";
+    document.getElementById("end-reveal").innerHTML = `
+      <div>Ларпером был: <b>${escapeHtml(larperNick)}</b></div>
+      <div style="margin-top:4px;">Секретное слово: <b>${escapeHtml(roomData.secretWord)}</b></div>
+    `;
+    document.getElementById("btn-restart").classList.toggle("hidden", roomData.hostId !== myId);
+  }
+}
+
+function escapeHtml(str) {
+  return String(str).replace(/[&<>"']/g, s => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[s]));
+}
+</script>
+</body>
+</html>
