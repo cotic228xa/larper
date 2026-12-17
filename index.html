@@ -61,6 +61,7 @@
     .feed-msg { background: var(--bg); border-radius: 12px; padding: 10px 12px; border: 1px solid var(--border); }
     .feed-head { display: flex; justify-content: space-between; font-size: 12px; color: var(--hint); margin-bottom: 4px; }
     .feed-text { font-size: 15px; font-weight: 600; word-break: break-word; }
+    .feed-skipped { color: var(--warn); font-style: italic; font-weight: 500; }
     .reactions { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
     .react-btn { width: auto; padding: 4px 9px; border-radius: 999px; font-size: 12px; font-weight: 600; background: var(--sec-bg); color: var(--text); border: 1px solid var(--border); }
     .react-btn.active { border-color: var(--btn); background: rgba(51,144,236,0.2); }
@@ -99,7 +100,7 @@
           <div style="font-weight:700; font-size:14px;">Виброотклик</div>
           <div style="font-size:12px; color:var(--hint);">Вибрация при начале хода и нажатиях</div>
         </div>
-        <button id="btn-toggle-vibro" class="btn-sm" onclick="toggleVibroSetting()">Вкл</button>
+        <button id="btn-toggle-vibro" class="btn-sm" onclick="toggleVibroSetting()">Выкл</button>
       </div>
       <button class="btn-sec" style="margin-top:14px;" onclick="toggleSettingsModal(false)">Закрыть</button>
     </div>
@@ -440,7 +441,8 @@ if (tg) {
   tg.expand();
 }
 
-let vibroEnabled = localStorage.getItem("larper_vibro") !== "0";
+// Виброотклик по умолчанию ВЫКЛ (включается в настройках ⚙️)
+let vibroEnabled = localStorage.getItem("larper_vibro") === "1";
 updateVibroButton();
 
 function toggleSettingsModal(show) {
@@ -556,7 +558,7 @@ function createRoom() {
     settings: { rounds: 1, topic: "games", turnTime: 45 },
     scores: { [myId]: 0 },
     players: {
-      [myId]: { id: myId, name: nick, alive: true }
+      [myId]: { id: myId, name: nick, alive: true, afkCount: 0 }
     }
   }).then(() => enterRoom(code));
 }
@@ -581,7 +583,7 @@ function joinRoom(isAuto = false) {
     }
     const existingScore = (data.scores && typeof data.scores[myId] === "number") ? data.scores[myId] : 0;
     const updates = {};
-    updates["players/" + myId] = { id: myId, name: nick, alive: true };
+    updates["players/" + myId] = { id: myId, name: nick, alive: true, afkCount: 0 };
     updates["scores/" + myId] = existingScore;
     db.ref("rooms/" + code).update(updates).then(() => enterRoom(code));
   });
@@ -686,6 +688,33 @@ function getTurnDurationMs() {
   return sec * 1000;
 }
 
+// Оставляем в ленте только 2 последних круга/этапа, самый старый удаляем
+function pruneOldAssociations() {
+  if (!roomData || !roomData.associations) return;
+  const arr = Object.values(roomData.associations);
+  if (!arr.length) return;
+
+  const groups = [];
+  arr.forEach(item => {
+    const key = (item.stage || 1) + "_" + (item.round || 1);
+    if (!groups.includes(key)) groups.push(key);
+  });
+
+  if (groups.length > 2) {
+    const keep = new Set(groups.slice(-2));
+    const updates = {};
+    arr.forEach(item => {
+      const key = (item.stage || 1) + "_" + (item.round || 1);
+      if (!keep.has(key)) {
+        updates["associations/" + item.id] = null;
+      }
+    });
+    if (Object.keys(updates).length > 0) {
+      db.ref("rooms/" + currentRoom).update(updates);
+    }
+  }
+}
+
 function startGame() {
   if (!roomData || roomData.host !== myId) return;
   const pls = Object.values(roomData.players || {});
@@ -717,7 +746,7 @@ function startGame() {
 
   const updPlayers = {};
   pls.forEach(p => {
-    updPlayers[p.id] = { id: p.id, name: p.name, alive: true };
+    updPlayers[p.id] = { id: p.id, name: p.name, alive: true, afkCount: 0 };
   });
 
   db.ref("rooms/" + currentRoom).update({
@@ -805,10 +834,10 @@ function submitAssociation() {
   triggerHaptic("success");
   err.classList.add("hidden");
   inp.value = "";
-  advanceTurn(myId, text);
+  advanceTurn(myId, text, false);
 }
 
-function advanceTurn(pid, text) {
+function advanceTurn(pid, text, isSkipped) {
   const order = roomData.order || [];
   const maxRounds = (roomData.settings && roomData.settings.rounds) || 1;
   const pl = roomData.players[pid];
@@ -822,8 +851,9 @@ function advanceTurn(pid, text) {
     stage: roomData.stage || 1,
     round: roomData.currentRound || 1,
     text: text,
+    skipped: Boolean(isSkipped),
     reactions: {}
-  });
+  }).then(() => pruneOldAssociations());
 
   const nextIdx = (roomData.turnIndex || 0) + 1;
   const curRound = roomData.currentRound || 1;
@@ -836,11 +866,10 @@ function advanceTurn(pid, text) {
         phaseEnd: Date.now() + turnMs
       });
     } else {
+      // Пауза 4 секунды после последнего игрока, чтобы все прочитали его слово и поставили реакции
       db.ref("rooms/" + currentRoom).update({
-        phase: "vote",
-        phaseEnd: Date.now() + 30000,
-        votes: null,
-        chat: null
+        phase: "review",
+        phaseEnd: Date.now() + 4000
       });
     }
   } else {
@@ -849,6 +878,16 @@ function advanceTurn(pid, text) {
       phaseEnd: Date.now() + turnMs
     });
   }
+}
+
+function startVotePhase() {
+  if (!roomData || roomData.host !== myId) return;
+  db.ref("rooms/" + currentRoom).update({
+    phase: "vote",
+    phaseEnd: Date.now() + 20000,
+    votes: null,
+    chat: null
+  });
 }
 
 function checkBalanceAfterElimination(eliminatedId, reasonPrefix) {
@@ -870,15 +909,27 @@ function checkBalanceAfterElimination(eliminatedId, reasonPrefix) {
   return false;
 }
 
-function kickAfk(pid) {
+// 1-й АФК: предупреждение + пропуск хода; 2-й АФК: кик из игры
+function handleTurnTimeout(pid) {
   if (!roomData || !pid) return;
   const pl = roomData.players[pid];
   const name = pl ? pl.name : "Игрок";
+  const prevAfk = (pl && typeof pl.afkCount === "number") ? pl.afkCount : 0;
+
+  if (prevAfk === 0) {
+    db.ref("rooms/" + currentRoom).update({
+      ["players/" + pid + "/afkCount"]: 1,
+      sysMsg: "⏭ " + name + " не успел написать за время (1/2 пропуска) — ход переходит дальше!"
+    });
+    advanceTurn(pid, "⏭ Не успел написать", true);
+    return;
+  }
+
   const wasLarper = isPlayerLarper(roomData, pid);
   const roleWord = wasLarper ? "Ларпер" : "Мирный";
   const turnSec = Math.round(getTurnDurationMs() / 1000);
 
-  if (checkBalanceAfterElimination(pid, "⏳ " + name + " (" + roleWord + ") не успел за " + turnSec + "с и выбыл за АФК!")) {
+  if (checkBalanceAfterElimination(pid, "⏳ " + name + " (" + roleWord + ") не успел второй раз (" + turnSec + "с) и выбыл за АФК!")) {
     db.ref("rooms/" + currentRoom + "/players/" + pid + "/alive").set(false);
     return;
   }
@@ -892,7 +943,7 @@ function kickAfk(pid) {
   const upd = {};
   upd["players/" + pid + "/alive"] = false;
   upd.order = newOrder;
-  upd.sysMsg = "⏳ " + name + " (" + roleWord + ") не успел за " + turnSec + "с и выбыл из игры!";
+  upd.sysMsg = "⏳ " + name + " (" + roleWord + ") не успел второй раз и выбыл из игры!";
 
   if (idx >= newOrder.length) {
     if (rnd < maxR) {
@@ -900,10 +951,8 @@ function kickAfk(pid) {
       upd.currentRound = rnd + 1;
       upd.phaseEnd = Date.now() + turnMs;
     } else {
-      upd.phase = "vote";
-      upd.phaseEnd = Date.now() + 30000;
-      upd.votes = null;
-      upd.chat = null;
+      upd.phase = "review";
+      upd.phaseEnd = Date.now() + 4000;
     }
   } else {
     upd.turnIndex = idx;
@@ -913,13 +962,26 @@ function kickAfk(pid) {
   db.ref("rooms/" + currentRoom).update(upd);
 }
 
+// Максимум 2 разные реакции на одно сообщение от одного игрока (на свои ставить можно)
 function toggleReaction(mid, emoji) {
   if (!currentRoom || !roomData || !roomData.associations || !roomData.associations[mid]) return;
+  const msg = roomData.associations[mid];
+  const reacts = msg.reactions || {};
+  const alreadyHasThis = Boolean(reacts[emoji] && reacts[emoji][myId]);
+
+  if (!alreadyHasThis) {
+    let myReactCount = 0;
+    REACTIONS.forEach(r => {
+      if (reacts[r] && reacts[r][myId]) myReactCount++;
+    });
+    if (myReactCount >= 2) {
+      triggerHaptic("error");
+      return;
+    }
+  }
+
   triggerHaptic("light");
-  const cur = roomData.associations[mid].reactions
-    && roomData.associations[mid].reactions[emoji]
-    && roomData.associations[mid].reactions[emoji][myId];
-  db.ref("rooms/" + currentRoom + "/associations/" + mid + "/reactions/" + emoji + "/" + myId).set(cur ? null : true);
+  db.ref("rooms/" + currentRoom + "/associations/" + mid + "/reactions/" + emoji + "/" + myId).set(alreadyHasThis ? null : true);
 }
 
 function sendChat() {
@@ -1040,6 +1102,7 @@ function eliminateCaughtLarper(caughtId, reasonMsg) {
   db.ref("rooms/" + currentRoom).update(upd);
 }
 
+// Фаза «Последний шанс» для раскрытого Ларпера (сравнение без учёта регистра и ё/е)
 function submitLastChance() {
   if (!roomData || roomData.phase !== "lastchance") return;
   const targetId = roomData.targetLarperId || roomData.larperId;
@@ -1061,7 +1124,7 @@ function submitLastChance() {
   }
 }
 
-// Начисление +1 очка каждому игроку победившей команды (даже выбывшим в ходе раунда)
+// Начисление +1 очка каждому игроку победившей команды
 function finishGame(winner, winReason) {
   if (!roomData || roomData.phase === "end") return;
   const currentScores = Object.assign({}, roomData.scores || {});
@@ -1248,6 +1311,7 @@ function renderState() {
     choose: "Выбор слова",
     intro: "Подготовка",
     turns: "Этап " + (roomData.stage || 1) + " • Круг " + (roomData.currentRound || 1),
+    review: "Читаем ленту",
     vote: "Обсуждение и голосование",
     lastchance: "Последний шанс",
     end: "Финал"
@@ -1257,8 +1321,6 @@ function renderState() {
 
   if (ph === "choose") {
     document.getElementById("phase-choose").classList.remove("hidden");
-    const leaderPl = roomData.players[roomData.leaderId];
-    const leaderName = leaderPl ? leaderPl.name : "Ведущий";
     const optsBox = document.getElementById("choose-options");
     optsBox.innerHTML = "";
 
@@ -1280,27 +1342,33 @@ function renderState() {
         optsBox.appendChild(b);
       });
     } else {
-      document.getElementById("choose-desc").textContent = "⏳ Ждём, пока Ведущий (" + leaderName + ") выберет слово из 4 вариантов...";
+      // Без имени в скобках, чтобы не палить роль Ведущего
+      document.getElementById("choose-desc").textContent = "⏳ Ждём, пока Ведущий выберет слово из 4 вариантов...";
     }
   } else if (ph === "intro") {
     document.getElementById("phase-intro").classList.remove("hidden");
     document.getElementById("btn-skip-intro").classList.toggle("hidden", !isHost);
-  } else if (ph === "turns") {
+  } else if (ph === "turns" || ph === "review") {
     document.getElementById("phase-turns").classList.remove("hidden");
-    const aid = order[roomData.turnIndex || 0];
-    const ap = roomData.players[aid];
-    const myTurn = (aid === myId && isAlive);
-    if (myTurn) {
-      const turnKey = "turn_" + (roomData.stage || 1) + "_" + (roomData.currentRound || 1) + "_" + (roomData.turnIndex || 0);
-      if (lastNotifiedTurnKey !== turnKey) {
-        lastNotifiedTurnKey = turnKey;
-        triggerHaptic("warning");
+    if (ph === "review") {
+      document.getElementById("turn-who").textContent = "👀 Все ответили! Читаем ленту перед голосованием...";
+      document.getElementById("my-turn-controls").classList.add("hidden");
+    } else {
+      const aid = order[roomData.turnIndex || 0];
+      const ap = roomData.players[aid];
+      const myTurn = (aid === myId && isAlive);
+      if (myTurn) {
+        const turnKey = "turn_" + (roomData.stage || 1) + "_" + (roomData.currentRound || 1) + "_" + (roomData.turnIndex || 0);
+        if (lastNotifiedTurnKey !== turnKey) {
+          lastNotifiedTurnKey = turnKey;
+          triggerHaptic("warning");
+        }
       }
+      document.getElementById("turn-who").textContent = myTurn
+        ? "🟢 Твой ход! Введи ассоциацию:"
+        : "⏳ Сейчас ходит: " + (ap ? ap.name : "...");
+      document.getElementById("my-turn-controls").classList.toggle("hidden", !myTurn);
     }
-    document.getElementById("turn-who").textContent = myTurn
-      ? "🟢 Твой ход! Введи ассоциацию:"
-      : "⏳ Сейчас ходит: " + (ap ? ap.name : "...");
-    document.getElementById("my-turn-controls").classList.toggle("hidden", !myTurn);
     renderFeed();
   } else if (ph === "vote") {
     document.getElementById("phase-vote").classList.remove("hidden");
@@ -1357,7 +1425,6 @@ function renderState() {
       revBox.appendChild(d4);
     }
 
-    // Таблица очков комнаты по итогам серии
     const sb = document.getElementById("end-scoreboard");
     sb.innerHTML = "";
     const sbTitle = document.createElement("div");
@@ -1414,7 +1481,7 @@ function renderFeed() {
     head.appendChild(s2);
 
     const body = document.createElement("div");
-    body.className = "feed-text";
+    body.className = "feed-text" + (it.skipped ? " feed-skipped" : "");
     body.textContent = it.text;
 
     const reacts = document.createElement("div");
@@ -1517,7 +1584,9 @@ function setupTimer(isHost) {
       } else if (roomData.phase === "intro") {
         forceNextPhase();
       } else if (roomData.phase === "turns") {
-        kickAfk((roomData.order || [])[roomData.turnIndex || 0]);
+        handleTurnTimeout((roomData.order || [])[roomData.turnIndex || 0]);
+      } else if (roomData.phase === "review") {
+        startVotePhase();
       } else if (roomData.phase === "vote") {
         tallyVotes(roomData.votes || {});
       } else if (roomData.phase === "lastchance") {
