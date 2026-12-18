@@ -4,7 +4,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>ЛАРПЕР — Социальная дедукция</title>
+  <title>ЛАРПЕР v3.0 — Социальная дедукция</title>
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
@@ -20,45 +20,79 @@
       --success: #30a46c;
       --warn: #f5a623;
       --leader: #9b51e0;
+      --joker: #ff8c00;
+      --analyst: #00b4d8;
       --border: rgba(255,255,255,0.08);
     }
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
     body { background: var(--bg); color: var(--text); min-height: 100vh; padding: 14px; display: flex; flex-direction: column; }
     .container { max-width: 480px; width: 100%; margin: 0 auto; flex: 1; display: flex; flex-direction: column; gap: 12px; }
-    .card { background: var(--sec-bg); border: 1px solid var(--border); border-radius: 16px; padding: 16px; }
+    .card { background: var(--sec-bg); border: 1px solid var(--border); border-radius: 16px; padding: 16px; transition: transform 0.25s ease, opacity 0.25s ease; }
     h1 { font-size: 24px; font-weight: 800; letter-spacing: 0.5px; text-align: center; }
     h2 { font-size: 17px; font-weight: 700; margin-bottom: 10px; }
     .sub { color: var(--hint); font-size: 13px; text-align: center; }
-    input { width: 100%; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--border); background: var(--bg); color: var(--text); font-size: 15px; outline: none; }
+    input { width: 100%; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--border); background: var(--bg); color: var(--text); font-size: 15px; outline: none; transition: border-color 0.2s; }
     input:focus { border-color: var(--btn); }
-    button { width: 100%; padding: 13px 16px; border-radius: 12px; border: none; background: var(--btn); color: var(--btn-text); font-size: 15px; font-weight: 700; cursor: pointer; transition: opacity .15s; }
-    button:active { opacity: 0.8; }
-    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    button { width: 100%; padding: 13px 16px; border-radius: 12px; border: none; background: var(--btn); color: var(--btn-text); font-size: 15px; font-weight: 700; cursor: pointer; transition: transform 0.15s ease, opacity 0.15s ease, border-color 0.2s ease; }
+    button:active { opacity: 0.82; transform: scale(0.985); }
+    button:disabled { opacity: 0.45; cursor: not-allowed; transform: none; }
     .btn-sec { background: transparent; border: 1px solid var(--border); color: var(--text); }
     .btn-danger { background: var(--danger); color: #fff; }
     .btn-success { background: var(--success); color: #fff; }
     .btn-sm { padding: 8px 14px; font-size: 13px; width: auto; }
-    .btn-icon { width: auto; padding: 6px 10px; font-size: 16px; border-radius: 10px; background: var(--sec-bg); border: 1px solid var(--border); color: var(--text); }
+    .btn-icon { width: auto; padding: 6px 10px; font-size: 14px; border-radius: 10px; background: var(--sec-bg); border: 1px solid var(--border); color: var(--text); display: inline-flex; align-items: center; gap: 4px; }
     .btn-kick { width: auto; padding: 4px 10px; font-size: 12px; border-radius: 8px; background: rgba(229,72,77,0.18); color: #ff6b6b; border: 1px solid rgba(229,72,77,0.35); }
+    .btn-dossier { width: 100%; margin-top: 8px; padding: 10px 12px; font-size: 13px; border-radius: 10px; background: rgba(0,180,216,0.16); color: #48cae4; border: 1px solid rgba(0,180,216,0.45); }
+    .btn-dossier.active { background: rgba(0,180,216,0.32); border-color: #48cae4; color: #ffffff; }
     .row { display: flex; gap: 8px; }
     .row > * { flex: 1; }
     .topbar { display: flex; justify-content: space-between; align-items: center; }
+    .topbar-actions { display: flex; gap: 6px; align-items: center; }
     .badge { display: inline-block; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; background: rgba(51,144,236,0.18); color: var(--btn); }
     .badge-larper { background: rgba(229,72,77,0.2); color: #ff6b6b; }
     .badge-civil { background: rgba(48,164,108,0.2); color: #51cf66; }
     .badge-leader { background: rgba(155,81,224,0.22); color: #c792ea; }
-    .badge-score { background: rgba(245,166,35,0.18); color: #ffd166; margin-right: 6px; }
-    .role-box { border-radius: 14px; padding: 14px; border: 1px solid var(--border); background: rgba(255,255,255,0.03); }
+    .badge-joker { background: rgba(255,140,0,0.22); color: #ffb74d; }
+    .badge-analyst { background: rgba(0,180,216,0.22); color: #48cae4; }
+    .badge-score { background: rgba(245,166,35,0.18); color: #ffd166; }
+    .title-pill { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; background: rgba(255,255,255,0.08); color: var(--text); margin-right: 4px; margin-top: 4px; }
+
+    /* Анимации и 3D-переворот карточки роли */
+    @keyframes fadeSlideUp {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes modalFadeIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+    @keyframes modalScaleIn {
+      from { opacity: 0; transform: scale(0.94) translateY(8px); }
+      to { opacity: 1; transform: scale(1) translateY(0); }
+    }
+    @keyframes roleFlip3D {
+      0% { transform: perspective(900px) rotateY(-90deg) scale(0.96); opacity: 0; }
+      60% { transform: perspective(900px) rotateY(8deg) scale(1.01); opacity: 1; }
+      100% { transform: perspective(900px) rotateY(0deg) scale(1); opacity: 1; }
+    }
+    .anim-fade-up { animation: fadeSlideUp 0.28s ease forwards; }
+    .role-flip-anim { animation: roleFlip3D 0.55s cubic-bezier(0.22, 1, 0.36, 1) forwards; transform-style: preserve-3d; }
+
+    .role-box { border-radius: 14px; padding: 14px; border: 1px solid var(--border); background: rgba(255,255,255,0.03); transition: background 0.3s ease, border-color 0.3s ease; }
     .role-larper { border-color: rgba(229,72,77,0.45); background: rgba(229,72,77,0.08); }
     .role-civil { border-color: rgba(48,164,108,0.45); background: rgba(48,164,108,0.08); }
     .role-leader { border-color: rgba(155,81,224,0.5); background: rgba(155,81,224,0.1); }
+    .role-joker { border-color: rgba(255,140,0,0.5); background: rgba(255,140,0,0.1); }
+    .role-analyst { border-color: rgba(0,180,216,0.5); background: rgba(0,180,216,0.1); }
+
     .word-big { font-size: 22px; font-weight: 800; margin: 6px 0; letter-spacing: 0.4px; }
     .ally-info { font-size: 13px; font-weight: 700; color: #ff8787; margin-top: 4px; }
+    .dossier-info { font-size: 13px; font-weight: 700; color: #48cae4; margin-top: 6px; padding: 8px 10px; border-radius: 10px; background: rgba(0,180,216,0.14); border: 1px solid rgba(0,180,216,0.35); }
     .memo { font-size: 13px; color: var(--hint); line-height: 1.4; margin-top: 6px; }
     .list { display: flex; flex-direction: column; gap: 8px; }
     .player-item { display: flex; justify-content: space-between; align-items: center; padding: 10px 12px; border-radius: 12px; background: var(--bg); font-size: 14px; }
     .player-dead { opacity: 0.45; text-decoration: line-through; }
-    .feed-msg { background: var(--bg); border-radius: 12px; padding: 10px 12px; border: 1px solid var(--border); }
+    .feed-msg { background: var(--bg); border-radius: 12px; padding: 10px 12px; border: 1px solid var(--border); animation: fadeSlideUp 0.25s ease; }
     .feed-head { display: flex; justify-content: space-between; font-size: 12px; color: var(--hint); margin-bottom: 4px; }
     .feed-text { font-size: 15px; font-weight: 600; word-break: break-word; }
     .feed-skipped { color: var(--warn); font-style: italic; font-weight: 500; }
@@ -68,30 +102,80 @@
     .timer-bar { display: flex; justify-content: space-between; align-items: center; padding: 10px 14px; border-radius: 12px; background: var(--sec-bg); font-weight: 700; font-size: 14px; }
     .timer-num { color: var(--warn); font-variant-numeric: tabular-nums; font-size: 16px; }
     .chat-box { max-height: 180px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; }
-    .chat-line { font-size: 13px; background: var(--bg); padding: 7px 10px; border-radius: 10px; }
+    .chat-line { font-size: 13px; background: var(--bg); padding: 7px 10px; border-radius: 10px; animation: fadeSlideUp 0.2s ease; }
     .vote-btn { text-align: left; display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
     .hidden { display: none !important; }
     .pill-group { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
     .pill-group-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
-    .pill { padding: 10px; border-radius: 12px; border: 1px solid var(--border); background: var(--bg); color: var(--text); font-size: 13px; font-weight: 600; text-align: center; cursor: pointer; }
+    .pill { padding: 10px; border-radius: 12px; border: 1px solid var(--border); background: var(--bg); color: var(--text); font-size: 13px; font-weight: 600; text-align: center; cursor: pointer; transition: all 0.2s ease; }
     .pill.selected { border-color: var(--btn); background: rgba(51,144,236,0.18); color: var(--btn); }
     .choice-btn { text-align: center; padding: 14px; border-radius: 12px; border: 1px solid rgba(155,81,224,0.45); background: var(--bg); color: var(--text); font-size: 15px; font-weight: 700; cursor: pointer; }
     .choice-btn:active { background: rgba(155,81,224,0.25); }
     .alert-box { padding: 10px 12px; border-radius: 12px; background: rgba(245,166,35,0.14); border: 1px solid rgba(245,166,35,0.4); color: #ffd166; font-size: 13px; text-align: center; line-height: 1.4; }
-    .modal-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,0.65); display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 999; }
-    .modal-card { max-width: 400px; width: 100%; background: var(--sec-bg); border: 1px solid var(--border); border-radius: 18px; padding: 18px; }
-    .switch-row { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--border); }
+    .modal-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,0.68); display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 999; animation: modalFadeIn 0.2s ease; }
+    .modal-card { max-width: 420px; width: 100%; max-height: 85vh; overflow-y: auto; background: var(--sec-bg); border: 1px solid var(--border); border-radius: 18px; padding: 18px; animation: modalScaleIn 0.25s cubic-bezier(0.22, 1, 0.36, 1); }
+    .switch-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--border); }
+    .rules-section { margin-bottom: 12px; font-size: 13px; line-height: 1.45; color: var(--text); }
+    .rules-section h3 { font-size: 14px; font-weight: 700; margin-bottom: 4px; color: var(--btn); }
+    .role-rule-item { background: var(--bg); padding: 9px 11px; border-radius: 10px; margin-bottom: 6px; border: 1px solid var(--border); }
+    .tally-step-box { transition: opacity 0.35s ease, transform 0.35s ease; }
+    .tally-step-hidden { opacity: 0; transform: translateY(8px); }
+    .tally-step-visible { opacity: 1; transform: translateY(0); }
+    .verdict-card { padding: 16px; border-radius: 14px; background: var(--bg); border: 1px solid var(--border); text-align: center; }
   </style>
 </head>
 <body>
 <div class="container">
-  <!-- ВЕРХНЯЯ ПАНЕЛЬ НАСТРОЕК -->
+  <!-- ВЕРХНЯЯ ПАНЕЛЬ -->
   <div class="topbar">
-    <span style="font-size:13px; font-weight:700; color:var(--hint);">🎭 ЛАРПЕР</span>
-    <button class="btn-icon" onclick="toggleSettingsModal(true)" title="Настройки">⚙️</button>
+    <span style="font-size:13px; font-weight:700; color:var(--hint);">🎭 ЛАРПЕР <span style="font-size:11px; opacity:0.7;">v3.0</span></span>
+    <div class="topbar-actions">
+      <button class="btn-icon" onclick="toggleRulesModal(true)" title="Как играть">📖 Как играть</button>
+      <button class="btn-icon" onclick="toggleSettingsModal(true)" title="Настройки">⚙️</button>
+    </div>
   </div>
 
-  <!-- МОДАЛЬНОЕ ОКНО НАСТРОЕК -->
+  <!-- МОДАЛЬНОЕ ОКНО: КАК ИГРАТЬ -->
+  <div id="modal-rules" class="modal-backdrop hidden" onclick="if(event.target===this)toggleRulesModal(false)">
+    <div class="modal-card">
+      <h2>📖 Как играть в ЛАРПЕР</h2>
+
+      <div class="rules-section">
+        <h3>🎯 Суть игры</h3>
+        <p style="color:var(--hint);">Все игроки (кроме самозванцев) знают одно секретное слово. По очереди каждый пишет короткую ассоциацию, чтобы доказать, что он «в теме», но не выдать само слово.</p>
+      </div>
+
+      <div class="rules-section">
+        <h3>⏳ Этапы раунда</h3>
+        <p style="color:var(--hint);">1. <b>Выбор слова:</b> Ведущий выбирает 1 из 4 слов.<br>
+        2. <b>Круги ассоциаций:</b> Игроки по очереди пишут ассоциации.<br>
+        3. <b>Голосование:</b> Обсуждение в чате и выбор подозреваемого. Если раскрыт Ларпер — у него есть «Последний шанс» угадать слово!</p>
+      </div>
+
+      <div class="rules-section">
+        <h3>🎭 Роли в игре</h3>
+        <div class="role-rule-item">
+          <strong style="color:#51cf66;">🛡️ Мирный:</strong> Знает секретное слово. Задача — вычислить всех Ларперов.
+        </div>
+        <div class="role-rule-item">
+          <strong style="color:#ff6b6b;">🎭 Ларпер:</strong> Не знает слово (только первый в очереди получает намёк). Задача — притвориться своим и выжить.
+        </div>
+        <div class="role-rule-item">
+          <strong style="color:#c792ea;">🎯 Ведущий:</strong> Играет за Мирных, но в начале раунда сам выбирает секретное слово из 4 вариантов.
+        </div>
+        <div class="role-rule-item">
+          <strong style="color:#ffb74d;">🃏 Джокер (от 4 игроков):</strong> 3-я сторона. Получает случайное слово из <b>другой темы</b> без подсказки. Если Джокера выгоняют на голосовании — он <b>мгновенно побеждает один (+2 очка)</b>! Мирные могут победить, даже если Джокер остался в финале.
+        </div>
+        <div class="role-rule-item">
+          <strong style="color:#48cae4;">🕵️ Аналитик (от 4 игроков):</strong> Играет за Мирных. На 1-м голосовании может вместо голоса нажать <b>«🎯 Взять досье»</b> на любого игрока. Во 2-м этапе узнает его точную роль, но на 2-м голосовании сам голосовать уже не может.
+        </div>
+      </div>
+
+      <button class="btn-sec" style="margin-top:6px;" onclick="toggleRulesModal(false)">Понятно</button>
+    </div>
+  </div>
+
+  <!-- МОДАЛЬНОЕ ОКНО НАСТРОЕК ПРИЛОЖЕНИЯ -->
   <div id="modal-settings" class="modal-backdrop hidden" onclick="if(event.target===this)toggleSettingsModal(false)">
     <div class="modal-card">
       <h2>⚙️ Настройки приложения</h2>
@@ -106,8 +190,46 @@
     </div>
   </div>
 
+  <!-- МОДАЛЬНОЕ ОКНО: РАСШИРЕННЫЕ НАСТРОЙКИ ЛОББИ -->
+  <div id="modal-adv-settings" class="modal-backdrop hidden" onclick="if(event.target===this)toggleAdvSettingsModal(false)">
+    <div class="modal-card">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+        <h2 style="margin-bottom:0;">⚙️ Расширенные настройки</h2>
+        <span id="adv-mode-badge" class="badge">Редактирование</span>
+      </div>
+
+      <div style="margin-bottom:14px;">
+        <span style="font-size:12px; color:var(--hint); display:block; margin-bottom:6px;">Быстрые пресеты режимов:</span>
+        <div class="pill-group">
+          <div id="preset-classic" class="pill" onclick="applyRolePreset('classic')">🎯 Классика</div>
+          <div id="preset-extended" class="pill" onclick="applyRolePreset('extended')">🔥 Расширенная классика</div>
+        </div>
+      </div>
+
+      <div style="font-size:12px; color:var(--hint); margin-bottom:4px;">Дополнительные роли (активны от 4 игроков):</div>
+
+      <div class="switch-row">
+        <div>
+          <div style="font-weight:700; font-size:14px; color:#ffb74d;">🃏 Джокер</div>
+          <div style="font-size:12px; color:var(--hint);">Своё слово из другой темы; побеждает (+2 очка), если его выгонят</div>
+        </div>
+        <button id="btn-role-joker" class="btn-sm btn-sec" onclick="toggleExtraRole('joker')">❌ Выкл</button>
+      </div>
+
+      <div class="switch-row">
+        <div>
+          <div style="font-weight:700; font-size:14px; color:#48cae4;">🕵️ Аналитик</div>
+          <div style="font-size:12px; color:var(--hint);">Берёт досье в 1-м раунде вместо голоса и узнаёт роль игрока во 2-м</div>
+        </div>
+        <button id="btn-role-analyst" class="btn-sm btn-sec" onclick="toggleExtraRole('analyst')">❌ Выкл</button>
+      </div>
+
+      <button class="btn-sec" style="margin-top:14px;" onclick="toggleAdvSettingsModal(false)">Готово</button>
+    </div>
+  </div>
+
   <!-- ГЛАВНЫЙ ЭКРАН -->
-  <div id="screen-home" class="card">
+  <div id="screen-home" class="card anim-fade-up">
     <h1>🎭 ЛАРПЕР</h1>
     <p class="sub" style="margin: 6px 0 16px;">Вычисли самозванца по ассоциациям</p>
     <div style="margin-bottom: 12px;">
@@ -169,6 +291,8 @@
       <div id="guest-settings-info" style="text-align:center; font-weight:700; margin-top:6px;"></div>
     </div>
 
+    <button class="btn-sec" onclick="toggleAdvSettingsModal(true)" id="btn-open-adv">⚙️ Расширенные настройки</button>
+
     <div class="card">
       <h2>Игроки и счёт (<span id="players-count">0</span>)</h2>
       <div id="lobby-players" class="list"></div>
@@ -194,6 +318,7 @@
       </div>
       <div id="secret-word-box" class="word-big">СЛОВО</div>
       <div id="larper-ally-box" class="ally-info hidden"></div>
+      <div id="analyst-dossier-box" class="dossier-info hidden"></div>
       <div id="role-memo" class="memo"></div>
     </div>
 
@@ -240,9 +365,22 @@
 
       <div class="card">
         <h2>🗳 Тайное голосование за Ларпера</h2>
+        <div id="analyst-vote-banner" class="alert-box hidden" style="margin-bottom:10px; background:rgba(0,180,216,0.14); border-color:rgba(0,180,216,0.45); color:#48cae4;"></div>
         <div id="vote-list"></div>
         <button id="btn-skip-vote" class="btn-sec" style="margin-top:6px;" onclick="castVote('SKIP')">Пропустить голосование</button>
         <div id="vote-status" class="sub" style="margin-top:8px;"></div>
+      </div>
+    </div>
+
+    <!-- ПОЭТАПНЫЙ ЭКРАН ИТОГОВ ГОЛОСОВАНИЯ -->
+    <div id="phase-tally" class="card hidden">
+      <h2 id="tally-title" style="text-align:center;">📊 Итоги голосования</h2>
+      <div id="tally-step-votes" class="tally-step-box tally-step-hidden">
+        <div style="font-size:12px; color:var(--hint); margin-bottom:6px;">Кто за кого проголосовал:</div>
+        <div id="tally-votes-list" class="list"></div>
+      </div>
+      <div id="tally-step-verdict" class="tally-step-box tally-step-hidden" style="margin-top:12px;">
+        <div id="tally-verdict-box" class="verdict-card"></div>
       </div>
     </div>
 
@@ -433,7 +571,16 @@ const TOPIC_NAMES = {
   random: "🎲 Случайное"
 };
 
-const REACTIONS = ["🤔", "👍", "😂", "👀"];
+const ROLE_LABELS = {
+  larper: "🎭 Ларпер",
+  leader: "🎯 Ведущий (Мирный)",
+  civil: "🛡️ Мирный",
+  joker: "🃏 Джокер",
+  analyst: "🕵️ Аналитик (Мирный)"
+};
+
+// Обновлённый набор реакций (👀 заменено на 👎)
+const REACTIONS = ["🤔", "👍", "😂", "👎"];
 
 const tg = window.Telegram && window.Telegram.WebApp;
 if (tg) {
@@ -441,12 +588,25 @@ if (tg) {
   tg.expand();
 }
 
-// Виброотклик по умолчанию ВЫКЛ (включается в настройках ⚙️)
 let vibroEnabled = localStorage.getItem("larper_vibro") === "1";
 updateVibroButton();
 
+function toggleRulesModal(show) {
+  if (show) triggerHaptic("light");
+  document.getElementById("modal-rules").classList.toggle("hidden", !show);
+}
+
 function toggleSettingsModal(show) {
+  if (show) triggerHaptic("light");
   document.getElementById("modal-settings").classList.toggle("hidden", !show);
+}
+
+function toggleAdvSettingsModal(show) {
+  if (show) {
+    triggerHaptic("light");
+    syncAdvSettingsUI();
+  }
+  document.getElementById("modal-adv-settings").classList.toggle("hidden", !show);
 }
 
 function toggleVibroSetting() {
@@ -493,9 +653,11 @@ let currentRoom = null;
 let roomRef = null;
 let roomData = null;
 let timerInterval = null;
+let tallyTimers = [];
+let renderedTallyKey = "";
 let lastNotifiedTurnKey = "";
+let lastAnimatedRoleKey = "";
 
-// Автоподхват кода комнаты из ссылки приглашения Telegram (?startapp=КОД)
 (function checkStartParam() {
   let startCode = "";
   if (tg && tg.initDataUnsafe && tg.initDataUnsafe.start_param) {
@@ -540,6 +702,15 @@ function isPlayerLarper(data, uid) {
   return getPlayerRole(data, uid) === "larper";
 }
 
+function isPlayerJoker(data, uid) {
+  return getPlayerRole(data, uid) === "joker";
+}
+
+function isPlayerCivilTeam(data, uid) {
+  const role = getPlayerRole(data, uid);
+  return role === "civil" || role === "leader" || role === "analyst";
+}
+
 function showScreen(id) {
   ["screen-home", "screen-lobby", "screen-game"].forEach(s => {
     document.getElementById(s).classList.add("hidden");
@@ -555,7 +726,13 @@ function createRoom() {
     code: code,
     host: myId,
     status: "lobby",
-    settings: { rounds: 1, topic: "games", turnTime: 45 },
+    settings: {
+      rounds: 1,
+      topic: "games",
+      turnTime: 45,
+      enableJoker: false,
+      enableAnalyst: false
+    },
     scores: { [myId]: 0 },
     players: {
       [myId]: { id: myId, name: nick, alive: true, afkCount: 0 }
@@ -610,8 +787,14 @@ function enterRoom(code) {
   });
 }
 
+function clearTallyTimers() {
+  tallyTimers.forEach(t => clearTimeout(t));
+  tallyTimers = [];
+}
+
 function leaveRoom(silent = false) {
   if (timerInterval) clearInterval(timerInterval);
+  clearTallyTimers();
   if (!silent && currentRoom && roomData) {
     if (roomData.host === myId) {
       db.ref("rooms/" + currentRoom).remove();
@@ -623,6 +806,8 @@ function leaveRoom(silent = false) {
   currentRoom = null;
   roomData = null;
   lastNotifiedTurnKey = "";
+  lastAnimatedRoleKey = "";
+  renderedTallyKey = "";
   showScreen("screen-home");
 }
 
@@ -683,12 +868,69 @@ function selectSetting(key, val) {
   }
 }
 
+function applyRolePreset(preset) {
+  if (!roomData || roomData.host !== myId) return;
+  triggerHaptic("medium");
+  const isExtended = (preset === "extended");
+  db.ref("rooms/" + currentRoom + "/settings").update({
+    enableJoker: isExtended,
+    enableAnalyst: isExtended
+  });
+}
+
+function toggleExtraRole(roleKey) {
+  if (!roomData || roomData.host !== myId) return;
+  triggerHaptic("light");
+  const settings = roomData.settings || {};
+  if (roleKey === "joker") {
+    db.ref("rooms/" + currentRoom + "/settings/enableJoker").set(!Boolean(settings.enableJoker));
+  } else if (roleKey === "analyst") {
+    db.ref("rooms/" + currentRoom + "/settings/enableAnalyst").set(!Boolean(settings.enableAnalyst));
+  }
+}
+
+function syncAdvSettingsUI() {
+  if (!roomData) return;
+  const isHost = (roomData.host === myId);
+  const settings = roomData.settings || {};
+  const jokerOn = Boolean(settings.enableJoker);
+  const analystOn = Boolean(settings.enableAnalyst);
+
+  const badge = document.getElementById("adv-mode-badge");
+  if (badge) {
+    badge.textContent = isHost ? "Редактирование" : "Только просмотр";
+    badge.className = isHost ? "badge" : "badge badge-score";
+  }
+
+  const pClassic = document.getElementById("preset-classic");
+  const pExtended = document.getElementById("preset-extended");
+  if (pClassic && pExtended) {
+    pClassic.classList.toggle("selected", !jokerOn && !analystOn);
+    pExtended.classList.toggle("selected", jokerOn && analystOn);
+    pClassic.style.opacity = isHost ? "1" : "0.75";
+    pExtended.style.opacity = isHost ? "1" : "0.75";
+  }
+
+  const btnJoker = document.getElementById("btn-role-joker");
+  if (btnJoker) {
+    btnJoker.textContent = jokerOn ? "✅ Вкл" : "❌ Выкл";
+    btnJoker.className = jokerOn ? "btn-sm btn-success" : "btn-sm btn-sec";
+    btnJoker.disabled = !isHost;
+  }
+
+  const btnAnalyst = document.getElementById("btn-role-analyst");
+  if (btnAnalyst) {
+    btnAnalyst.textContent = analystOn ? "✅ Вкл" : "❌ Выкл";
+    btnAnalyst.className = analystOn ? "btn-sm btn-success" : "btn-sm btn-sec";
+    btnAnalyst.disabled = !isHost;
+  }
+}
+
 function getTurnDurationMs() {
   const sec = (roomData && roomData.settings && Number(roomData.settings.turnTime)) || 45;
   return sec * 1000;
 }
 
-// Оставляем в ленте только 2 последних круга/этапа, самый старый удаляем
 function pruneOldAssociations() {
   if (!roomData || !roomData.associations) return;
   const arr = Object.values(roomData.associations);
@@ -715,6 +957,16 @@ function pruneOldAssociations() {
   }
 }
 
+function pickJokerWord(currentTopic) {
+  const allTopics = Object.keys(DICT);
+  const otherTopics = allTopics.filter(t => t !== currentTopic);
+  const sourceTopics = otherTopics.length > 0 ? otherTopics : allTopics;
+  const randomTopic = sourceTopics[Math.floor(Math.random() * sourceTopics.length)];
+  const list = DICT[randomTopic] || DICT.random;
+  const picked = list[Math.floor(Math.random() * list.length)];
+  return picked ? picked.word : "Космос";
+}
+
 function startGame() {
   if (!roomData || roomData.host !== myId) return;
   const pls = Object.values(roomData.players || {});
@@ -724,7 +976,8 @@ function startGame() {
   }
   triggerHaptic("medium");
 
-  const topic = (roomData.settings && roomData.settings.topic) || "games";
+  const settings = roomData.settings || {};
+  const topic = settings.topic || "games";
   const pool = [...(DICT[topic] || DICT.games)].sort(() => Math.random() - 0.5);
   const candidates = pool.slice(0, 4).map(item => {
     const h = item.hints[Math.floor(Math.random() * item.hints.length)];
@@ -734,13 +987,32 @@ function startGame() {
   const order = pls.map(p => p.id).sort(() => Math.random() - 0.5);
   const larperCount = pls.length >= 6 ? 2 : 1;
   const roleDeck = [...order].sort(() => Math.random() - 0.5);
+
   const larperIds = roleDeck.slice(0, larperCount);
-  const leaderId = roleDeck[larperCount];
+  let deckCursor = larperCount;
+  const leaderId = roleDeck[deckCursor++];
+
+  let jokerId = null;
+  let analystId = null;
+  let jokerWord = "";
+
+  // Новые роли выдаются начиная от 4 игроков, если включены в настройках
+  if (pls.length >= 4) {
+    if (settings.enableJoker && deckCursor < roleDeck.length) {
+      jokerId = roleDeck[deckCursor++];
+      jokerWord = pickJokerWord(topic);
+    }
+    if (settings.enableAnalyst && deckCursor < roleDeck.length) {
+      analystId = roleDeck[deckCursor++];
+    }
+  }
 
   const roles = {};
   pls.forEach(p => {
     if (larperIds.includes(p.id)) roles[p.id] = "larper";
     else if (p.id === leaderId) roles[p.id] = "leader";
+    else if (p.id === jokerId) roles[p.id] = "joker";
+    else if (p.id === analystId) roles[p.id] = "analyst";
     else roles[p.id] = "civil";
   });
 
@@ -756,11 +1028,16 @@ function startGame() {
     wordCandidates: candidates,
     secretWord: "",
     larperHint: "",
+    jokerWord: jokerWord,
     roles: roles,
     larperIds: larperIds,
     larperId: larperIds[0],
     leaderId: leaderId,
+    jokerId: jokerId,
+    analystId: analystId,
+    analystDossier: null,
     targetLarperId: null,
+    tallyData: null,
     players: updPlayers,
     order: order,
     turnIndex: 0,
@@ -770,6 +1047,7 @@ function startGame() {
     associations: null,
     chat: null,
     votes: null,
+    voteHistory: null,
     winner: null,
     winReason: null
   });
@@ -821,14 +1099,25 @@ function submitAssociation() {
   const text = inp.value.trim();
   if (!text) return;
 
-  const isLarper = isPlayerLarper(roomData, myId);
+  const myRole = getPlayerRole(roomData, myId);
   const normText = normalizeWord(text);
-  const normSecret = normalizeWord(roomData.secretWord);
 
-  if (!isLarper && (normText === normSecret || (normSecret.length > 3 && normText.includes(normSecret)))) {
-    err.classList.remove("hidden");
-    triggerHaptic("error");
-    return;
+  if (myRole === "joker") {
+    const normJoker = normalizeWord(roomData.jokerWord);
+    if (normJoker && (normText === normJoker || (normJoker.length > 3 && normText.includes(normJoker)))) {
+      err.textContent = "Нельзя писать само секретное слово!";
+      err.classList.remove("hidden");
+      triggerHaptic("error");
+      return;
+    }
+  } else if (myRole !== "larper") {
+    const normSecret = normalizeWord(roomData.secretWord);
+    if (normText === normSecret || (normSecret.length > 3 && normText.includes(normSecret))) {
+      err.textContent = "Нельзя писать само загаданное слово!";
+      err.classList.remove("hidden");
+      triggerHaptic("error");
+      return;
+    }
   }
 
   triggerHaptic("success");
@@ -866,7 +1155,6 @@ function advanceTurn(pid, text, isSkipped) {
         phaseEnd: Date.now() + turnMs
       });
     } else {
-      // Пауза 4 секунды после последнего игрока, чтобы все прочитали его слово и поставили реакции
       db.ref("rooms/" + currentRoom).update({
         phase: "review",
         phaseEnd: Date.now() + 4000
@@ -896,7 +1184,8 @@ function checkBalanceAfterElimination(eliminatedId, reasonPrefix) {
 
   const alivePlayers = players.filter(p => p.alive && p.id !== eliminatedId);
   const aliveLarpers = alivePlayers.filter(p => larpers.includes(p.id));
-  const aliveCivils = alivePlayers.filter(p => !larpers.includes(p.id));
+  // Джокер не мешает победе Мирных (учитываем команду Мирных)
+  const aliveCivils = alivePlayers.filter(p => isPlayerCivilTeam(roomData, p.id));
 
   if (aliveLarpers.length === 0) {
     finishGame("civils", reasonPrefix + " Все Ларперы выбыли — победа Мирных!");
@@ -909,7 +1198,6 @@ function checkBalanceAfterElimination(eliminatedId, reasonPrefix) {
   return false;
 }
 
-// 1-й АФК: предупреждение + пропуск хода; 2-й АФК: кик из игры
 function handleTurnTimeout(pid) {
   if (!roomData || !pid) return;
   const pl = roomData.players[pid];
@@ -925,8 +1213,8 @@ function handleTurnTimeout(pid) {
     return;
   }
 
-  const wasLarper = isPlayerLarper(roomData, pid);
-  const roleWord = wasLarper ? "Ларпер" : "Мирный";
+  const role = getPlayerRole(roomData, pid);
+  const roleWord = ROLE_LABELS[role] || "Мирный";
   const turnSec = Math.round(getTurnDurationMs() / 1000);
 
   if (checkBalanceAfterElimination(pid, "⏳ " + name + " (" + roleWord + ") не успел второй раз (" + turnSec + "с) и выбыл за АФК!")) {
@@ -962,7 +1250,6 @@ function handleTurnTimeout(pid) {
   db.ref("rooms/" + currentRoom).update(upd);
 }
 
-// Максимум 2 разные реакции на одно сообщение от одного игрока (на свои ставить можно)
 function toggleReaction(mid, emoji) {
   if (!currentRoom || !roomData || !roomData.associations || !roomData.associations[mid]) return;
   const msg = roomData.associations[mid];
@@ -996,26 +1283,106 @@ function sendChat() {
   });
 }
 
+function isAnalystBlockedFromVoting(data, uid) {
+  if (!data || getPlayerRole(data, uid) !== "analyst") return false;
+  const stage = data.stage || 1;
+  return stage === 2 && Boolean(data.analystDossier && data.analystDossier.targetId);
+}
+
+function checkAllVotesSubmitted(votesObj) {
+  if (!roomData || roomData.host !== myId) return;
+  const pls = Object.values(roomData.players || {});
+  const eligibleVoters = pls.filter(p => p.alive && !isAnalystBlockedFromVoting(roomData, p.id));
+  const submittedCount = eligibleVoters.filter(p => Boolean(votesObj[p.id])).length;
+  if (submittedCount >= eligibleVoters.length) {
+    startTallyPhase(votesObj);
+  }
+}
+
 function castVote(targetId) {
   if (!roomData || roomData.phase !== "vote" || !roomData.players[myId] || !roomData.players[myId].alive) return;
+  if (isAnalystBlockedFromVoting(roomData, myId)) return;
+
   triggerHaptic("medium");
-  db.ref("rooms/" + currentRoom + "/votes/" + myId).set(targetId).then(() => {
-    if (roomData.host === myId) {
-      const aliveCnt = Object.values(roomData.players || {}).filter(p => p.alive).length;
-      const votes = Object.assign({}, roomData.votes || {}, { [myId]: targetId });
-      if (Object.keys(votes).length >= aliveCnt) {
-        tallyVotes(votes);
-      }
-    }
+  const updates = {};
+  updates["votes/" + myId] = targetId;
+
+  // Если Аналитик передумал и проголосовал обычно в 1-м этапе — сбрасываем выбор досье
+  if (getPlayerRole(roomData, myId) === "analyst" && (roomData.stage || 1) === 1) {
+    updates["analystDossier"] = null;
+  }
+
+  db.ref("rooms/" + currentRoom).update(updates).then(() => {
+    const mergedVotes = Object.assign({}, roomData.votes || {}, { [myId]: targetId });
+    checkAllVotesSubmitted(mergedVotes);
   });
 }
 
-function tallyVotes(votes) {
-  if (!roomData || roomData.host !== myId || roomData.phase !== "vote") return;
-  const cnt = {};
-  Object.values(votes || {}).forEach(v => {
-    cnt[v] = (cnt[v] || 0) + 1;
+function takeAnalystDossier(targetId) {
+  if (!roomData || roomData.phase !== "vote") return;
+  if (getPlayerRole(roomData, myId) !== "analyst") return;
+  if ((roomData.stage || 1) !== 1) return;
+  if (!roomData.players[myId] || !roomData.players[myId].alive) return;
+  if (targetId === myId || !roomData.players[targetId] || !roomData.players[targetId].alive) return;
+
+  triggerHaptic("success");
+  const targetRole = getPlayerRole(roomData, targetId);
+  const targetName = roomData.players[targetId].name;
+
+  const updates = {};
+  updates["votes/" + myId] = "DOSSIER";
+  updates["analystDossier"] = {
+    analystId: myId,
+    targetId: targetId,
+    targetName: targetName,
+    targetRole: targetRole
+  };
+
+  db.ref("rooms/" + currentRoom).update(updates).then(() => {
+    const mergedVotes = Object.assign({}, roomData.votes || {}, { [myId]: "DOSSIER" });
+    checkAllVotesSubmitted(mergedVotes);
   });
+}
+
+// Запуск поэтапного голосования: 3.5с голоса + 3.5с вердикт = 7с
+function startTallyPhase(votes) {
+  if (!roomData || roomData.host !== myId || roomData.phase !== "vote") return;
+
+  const stage = roomData.stage || 1;
+  const voteEntries = [];
+  const cnt = {};
+
+  Object.entries(votes || {}).forEach(([voterId, targetId]) => {
+    const voterPl = roomData.players[voterId];
+    const voterName = voterPl ? voterPl.name : "Игрок";
+    let targetLabel = "";
+
+    if (targetId === "SKIP") {
+      targetLabel = "Пропуск голосования";
+      cnt["SKIP"] = (cnt["SKIP"] || 0) + 1;
+    } else if (targetId === "DOSSIER") {
+      targetLabel = "🕵️ Взял досье (вместо голоса)";
+    } else {
+      const targetPl = roomData.players[targetId];
+      targetLabel = targetPl ? targetPl.name : "Игрок";
+      cnt[targetId] = (cnt[targetId] || 0) + 1;
+    }
+
+    voteEntries.push({
+      voterId: voterId,
+      voterName: voterName,
+      targetId: targetId,
+      targetLabel: targetLabel
+    });
+  });
+
+  // Сохраняем историю обычных голосов для титула «Герой»
+  const prevHistory = Array.isArray(roomData.voteHistory)
+    ? roomData.voteHistory
+    : Object.values(roomData.voteHistory || {});
+  const stageVotes = voteEntries
+    .filter(e => e.targetId && e.targetId !== "SKIP" && e.targetId !== "DOSSIER")
+    .map(e => ({ voterId: e.voterId, targetId: e.targetId }));
 
   let max = 0;
   let lead = null;
@@ -1031,9 +1398,61 @@ function tallyVotes(votes) {
     }
   }
 
+  let outcome = "skip";
+  let verdictTitle = "⚖️ Никого не выгнали";
+  let verdictDesc = "Голоса разделились или большинство выбрало пропуск.";
+  let eliminatedId = null;
+  let eliminatedRole = null;
+
+  if (lead && lead !== "SKIP" && !tie) {
+    eliminatedId = lead;
+    eliminatedRole = getPlayerRole(roomData, lead);
+    const kickedPl = roomData.players[lead];
+    const kickedName = kickedPl ? kickedPl.name : "Игрок";
+    const roleTitle = ROLE_LABELS[eliminatedRole] || "Мирный";
+
+    if (eliminatedRole === "joker") {
+      outcome = "joker_win";
+      verdictTitle = "🃏 Выгнан " + kickedName + " — это ДЖОКЕР!";
+      verdictDesc = "Джокер добился своего изгнания и мгновенно побеждает (+2 очка)!";
+    } else if (eliminatedRole === "larper") {
+      outcome = "larper_caught";
+      verdictTitle = "🎯 Раскрыт " + kickedName + " (" + roleTitle + ")!";
+      verdictDesc = "У Ларпера есть «Последний шанс» угадать секретное слово!";
+    } else {
+      outcome = "civil_kicked";
+      verdictTitle = "❌ Выгнан " + kickedName;
+      verdictDesc = "Его роль: " + roleTitle + ". Он не был Ларпером!";
+    }
+  }
+
+  const tallyData = {
+    id: "tally_" + stage + "_" + Date.now(),
+    entries: voteEntries,
+    outcome: outcome,
+    verdictTitle: verdictTitle,
+    verdictDesc: verdictDesc,
+    eliminatedId: eliminatedId,
+    eliminatedRole: eliminatedRole
+  };
+
+  db.ref("rooms/" + currentRoom).update({
+    phase: "tally",
+    phaseEnd: Date.now() + 7200,
+    tallyData: tallyData,
+    voteHistory: prevHistory.concat(stageVotes),
+    sysMsg: null
+  });
+}
+
+function finalizeTallyOutcome() {
+  if (!roomData || roomData.host !== myId || roomData.phase !== "tally") return;
+  const td = roomData.tallyData;
+  if (!td) return;
+
   const turnMs = getTurnDurationMs();
 
-  if (!lead || lead === "SKIP" || tie) {
+  if (td.outcome === "skip") {
     db.ref("rooms/" + currentRoom).update({
       phase: "turns",
       phaseEnd: Date.now() + turnMs,
@@ -1042,25 +1461,38 @@ function tallyVotes(votes) {
       stage: (roomData.stage || 1) + 1,
       votes: null,
       chat: null,
+      tallyData: null,
       sysMsg: "⚖️ Голоса разделились или выбран пропуск — никого не выгнали, игра идёт дальше!"
     });
     return;
   }
 
-  if (isPlayerLarper(roomData, lead)) {
+  if (td.outcome === "joker_win") {
+    const jokerPl = roomData.players[td.eliminatedId];
+    const jokerName = jokerPl ? jokerPl.name : "Джокер";
+    db.ref("rooms/" + currentRoom + "/players/" + td.eliminatedId + "/alive").set(false);
+    finishGame("joker", "🃏 Джокер (" + jokerName + ") спровоцировал своё изгнание на голосовании и победил один (+2 очка)!");
+    return;
+  }
+
+  if (td.outcome === "larper_caught") {
     db.ref("rooms/" + currentRoom).update({
       phase: "lastchance",
-      targetLarperId: lead,
+      targetLarperId: td.eliminatedId,
       phaseEnd: Date.now() + 25000,
+      tallyData: null,
       sysMsg: null
     });
     return;
   }
 
+  // Выгнан мирный / ведущий / аналитик
+  const lead = td.eliminatedId;
   const kicked = roomData.players[lead];
   const kickedName = kicked ? kicked.name : "Игрок";
+  const roleLabel = ROLE_LABELS[td.eliminatedRole] || "Мирный";
 
-  if (checkBalanceAfterElimination(lead, "❌ Выгнан " + kickedName + " — он был МИРНЫМ!")) {
+  if (checkBalanceAfterElimination(lead, "❌ Выгнан " + kickedName + " (" + roleLabel + ")!")) {
     db.ref("rooms/" + currentRoom + "/players/" + lead + "/alive").set(false);
     return;
   }
@@ -1076,7 +1508,8 @@ function tallyVotes(votes) {
   upd.stage = (roomData.stage || 1) + 1;
   upd.votes = null;
   upd.chat = null;
-  upd.sysMsg = "❌ Выгнан " + kickedName + " — он был МИРНЫМ! Игра продолжается.";
+  upd.tallyData = null;
+  upd.sysMsg = "❌ Выгнан " + kickedName + " (" + roleLabel + ")! Игра продолжается.";
   db.ref("rooms/" + currentRoom).update(upd);
 }
 
@@ -1098,11 +1531,11 @@ function eliminateCaughtLarper(caughtId, reasonMsg) {
   upd.stage = (roomData.stage || 1) + 1;
   upd.votes = null;
   upd.chat = null;
+  upd.tallyData = null;
   upd.sysMsg = reasonMsg + " Но в игре ещё остался второй Ларпер — продолжаем!";
   db.ref("rooms/" + currentRoom).update(upd);
 }
 
-// Фаза «Последний шанс» для раскрытого Ларпера (сравнение без учёта регистра и ё/е)
 function submitLastChance() {
   if (!roomData || roomData.phase !== "lastchance") return;
   const targetId = roomData.targetLarperId || roomData.larperId;
@@ -1124,7 +1557,73 @@ function submitLastChance() {
   }
 }
 
-// Начисление +1 очка каждому игроку победившей команды
+// Подсчёт титулов матча (максимум 2 на человека)
+function computePlayerTitles(data) {
+  const titlesMap = {};
+  const pls = Object.values(data.players || {});
+  pls.forEach(p => { titlesMap[p.id] = []; });
+
+  const assocs = Object.values(data.associations || {}).filter(a => !a.skipped && a.text);
+  const voteHist = Array.isArray(data.voteHistory)
+    ? data.voteHistory
+    : Object.values(data.voteHistory || {});
+  const larpers = getLarpersList(data);
+
+  // 1. «✍️ Писатель» — больше всего символов в ассоциациях
+  const charCount = {};
+  assocs.forEach(a => {
+    const len = String(a.text || "").trim().length;
+    charCount[a.playerId] = (charCount[a.playerId] || 0) + len;
+  });
+  let maxChars = 0;
+  Object.values(charCount).forEach(c => { if (c > maxChars) maxChars = c; });
+  if (maxChars > 0) {
+    pls.forEach(p => {
+      if ((charCount[p.id] || 0) === maxChars && titlesMap[p.id].length < 2) {
+        titlesMap[p.id].push("✍️ Писатель");
+      }
+    });
+  }
+
+  // 2. «🛡️ Герой» — чаще всех голосовал против настоящих Ларперов
+  const larperHits = {};
+  voteHist.forEach(v => {
+    if (larpers.includes(v.targetId)) {
+      larperHits[v.voterId] = (larperHits[v.voterId] || 0) + 1;
+    }
+  });
+  let maxHits = 0;
+  Object.values(larperHits).forEach(h => { if (h > maxHits) maxHits = h; });
+  if (maxHits > 0) {
+    pls.forEach(p => {
+      if ((larperHits[p.id] || 0) === maxHits && titlesMap[p.id].length < 2) {
+        titlesMap[p.id].push("🛡️ Герой");
+      }
+    });
+  }
+
+  // 3. «🎭 Мистер Загадка» — самые короткие ассоциации среди выживших
+  const aliveWithAssocs = pls.filter(p => p.alive && charCount[p.id] > 0);
+  if (aliveWithAssocs.length > 0) {
+    let minAvg = Infinity;
+    const avgMap = {};
+    aliveWithAssocs.forEach(p => {
+      const pAssocs = assocs.filter(a => a.playerId === p.id);
+      const avg = charCount[p.id] / pAssocs.length;
+      avgMap[p.id] = avg;
+      if (avg < minAvg) minAvg = avg;
+    });
+    aliveWithAssocs.forEach(p => {
+      if (Math.abs(avgMap[p.id] - minAvg) < 0.001 && titlesMap[p.id].length < 2) {
+        titlesMap[p.id].push("🎭 Мистер Загадка");
+      }
+    });
+  }
+
+  return titlesMap;
+}
+
+// Начисление очков: Джокеру +2 при соло-победе, остальным +1 за победу команды
 function finishGame(winner, winReason) {
   if (!roomData || roomData.phase === "end") return;
   const currentScores = Object.assign({}, roomData.scores || {});
@@ -1132,10 +1631,18 @@ function finishGame(winner, winReason) {
 
   pls.forEach(p => {
     const role = getPlayerRole(roomData, p.id);
-    const isLarperTeam = (role === "larper");
-    const won = (winner === "larper" && isLarperTeam) || (winner === "civils" && !isLarperTeam);
+    let delta = 0;
+
+    if (winner === "joker") {
+      if (role === "joker") delta = 2;
+    } else if (winner === "larper") {
+      if (role === "larper") delta = 1;
+    } else if (winner === "civils") {
+      if (isPlayerCivilTeam(roomData, p.id)) delta = 1;
+    }
+
     const prev = typeof currentScores[p.id] === "number" ? currentScores[p.id] : 0;
-    currentScores[p.id] = prev + (won ? 1 : 0);
+    currentScores[p.id] = prev + delta;
   });
 
   db.ref("rooms/" + currentRoom).update({
@@ -1143,6 +1650,7 @@ function finishGame(winner, winReason) {
     winner: winner,
     winReason: winReason,
     scores: currentScores,
+    tallyData: null,
     sysMsg: null
   });
 }
@@ -1150,17 +1658,32 @@ function finishGame(winner, winReason) {
 function backToLobby() {
   if (roomData && roomData.host === myId) {
     triggerHaptic("light");
+    clearTallyTimers();
     db.ref("rooms/" + currentRoom).update({
       status: "lobby",
       phase: null,
       sysMsg: null,
       chat: null,
       votes: null,
+      voteHistory: null,
       associations: null,
       targetLarperId: null,
+      tallyData: null,
+      analystDossier: null,
+      jokerWord: "",
       wordCandidates: null
     });
   }
+}
+
+function triggerRoleCardFlip(roleKey) {
+  if (lastAnimatedRoleKey === roleKey) return;
+  lastAnimatedRoleKey = roleKey;
+  const rc = document.getElementById("role-card");
+  if (!rc) return;
+  rc.classList.remove("role-flip-anim");
+  void rc.offsetWidth;
+  rc.classList.add("role-flip-anim");
 }
 
 function renderState() {
@@ -1171,6 +1694,9 @@ function renderState() {
 
   if (roomData.status === "lobby") {
     lastNotifiedTurnKey = "";
+    lastAnimatedRoleKey = "";
+    renderedTallyKey = "";
+    clearTallyTimers();
     showScreen("screen-lobby");
     document.getElementById("lobby-code").textContent = roomData.code;
     document.getElementById("players-count").textContent = pls.length;
@@ -1196,6 +1722,8 @@ function renderState() {
       e.classList.toggle("selected", e.dataset.val === top);
     });
     document.getElementById("guest-settings-info").textContent = TOPIC_NAMES[top] + " • " + rnd + " круг(а) • " + tTime + "с";
+
+    syncAdvSettingsUI();
 
     const le = document.getElementById("lobby-players");
     le.innerHTML = "";
@@ -1239,10 +1767,15 @@ function renderState() {
   const myRole = getPlayerRole(roomData, myId);
   const isLarper = (myRole === "larper");
   const isLeader = (myRole === "leader");
+  const isJoker = (myRole === "joker");
+  const isAnalyst = (myRole === "analyst");
   const larpers = getLarpersList(roomData);
   const order = roomData.order || [];
   const myIdx = order.indexOf(myId);
   const ph = roomData.phase;
+  const stage = roomData.stage || 1;
+
+  triggerRoleCardFlip(myRole + "_" + (ph === "choose" ? "choose" : "play"));
 
   const sm = document.getElementById("system-banner");
   sm.classList.toggle("hidden", !roomData.sysMsg);
@@ -1251,6 +1784,10 @@ function renderState() {
   const rc = document.getElementById("role-card");
   const rb = document.getElementById("role-badge");
   const allyBox = document.getElementById("larper-ally-box");
+  const dossierBox = document.getElementById("analyst-dossier-box");
+
+  allyBox.classList.add("hidden");
+  dossierBox.classList.add("hidden");
 
   if (isLarper) {
     rc.className = "role-box role-larper";
@@ -1260,6 +1797,14 @@ function renderState() {
     rc.className = "role-box role-leader";
     rb.className = "badge badge-leader";
     rb.textContent = "🎯 ТЫ — ВЕДУЩИЙ (Мирный)";
+  } else if (isJoker) {
+    rc.className = "role-box role-joker";
+    rb.className = "badge badge-joker";
+    rb.textContent = "🃏 ТЫ — ДЖОКЕР (3-я сторона)";
+  } else if (isAnalyst) {
+    rc.className = "role-box role-analyst";
+    rb.className = "badge badge-analyst";
+    rb.textContent = "🕵️ ТЫ — АНАЛИТИК (Мирный)";
   } else {
     rc.className = "role-box role-civil";
     rb.className = "badge badge-civil";
@@ -1271,16 +1816,20 @@ function renderState() {
     : (myIdx >= 0 ? "Ты " + (myIdx + 1) + "-й в очереди" : "Наблюдатель");
 
   if (ph === "choose") {
-    allyBox.classList.add("hidden");
     if (isLeader) {
       document.getElementById("secret-word-box").textContent = "Выбери слово ниже 👇";
       document.getElementById("role-memo").textContent = "Ты Ведущий в команде Мирных. Нажми на одно из 4 слов — оно станет секретным для всех Мирных.";
     } else if (isLarper) {
       document.getElementById("secret-word-box").textContent = "Ведущий выбирает слово...";
       document.getElementById("role-memo").textContent = "Ждём выбор Ведущего. Если ты 1-й в очереди, после выбора получишь подсказку.";
+    } else if (isJoker) {
+      document.getElementById("secret-word-box").textContent = "Твоё слово: " + (roomData.jokerWord || "...");
+      document.getElementById("role-memo").textContent = "Ты Джокер! Твоё слово из другой темы. Сделай так, чтобы тебя выгнали на голосовании — тогда ты мгновенно победишь (+2 очка)!";
     } else {
       document.getElementById("secret-word-box").textContent = "Ведущий выбирает слово...";
-      document.getElementById("role-memo").textContent = "Ждём, пока Ведущий выберет секретное слово для вашей команды.";
+      document.getElementById("role-memo").textContent = isAnalyst
+        ? "Ждём выбор Ведущего. На 1-м голосовании ты сможешь взять досье на любого игрока вместо голоса."
+        : "Ждём, пока Ведущий выберет секретное слово для вашей команды.";
     }
   } else if (isLarper) {
     document.getElementById("secret-word-box").textContent = (myIdx === 0)
@@ -1291,28 +1840,48 @@ function renderState() {
     if (allies.length > 0) {
       allyBox.textContent = "🤝 Второй Ларпер: " + allies.join(", ");
       allyBox.classList.remove("hidden");
-    } else {
-      allyBox.classList.add("hidden");
     }
     document.getElementById("role-memo").textContent = "Притворись своим и не спались. Пиши общие ассоциации, вычисляй слово по чужим ответам и выживи на голосовании.";
+  } else if (isJoker) {
+    document.getElementById("secret-word-box").textContent = "Твоё слово: " + (roomData.jokerWord || "—");
+    document.getElementById("role-memo").textContent = "У тебя слово из другой темы! Вызывай подозрения аккуратно: если тебя выгонят на голосовании — ты сразу выиграешь (+2 очка).";
   } else {
-    allyBox.classList.add("hidden");
     document.getElementById("secret-word-box").textContent = roomData.secretWord;
-    document.getElementById("role-memo").textContent = isLeader
-      ? "Ты выбрал это слово и играешь за Мирных. Вычисли Ларпера и не спали слово напрямую!"
-      : "Вычисли Ларпера. Пиши ассоциации к слову так, чтобы свои поняли, что ты в теме, но Ларпер не угадал слово.";
+    if (isAnalyst) {
+      const dossier = roomData.analystDossier;
+      if (dossier && dossier.targetId && stage >= 2) {
+        const revealedLabel = ROLE_LABELS[dossier.targetRole] || "Мирный";
+        dossierBox.textContent = "📁 Досье: " + dossier.targetName + " — " + revealedLabel;
+        dossierBox.classList.remove("hidden");
+      }
+      document.getElementById("role-memo").textContent = stage === 1
+        ? "Ты играешь за Мирных. На 1-м голосовании можешь проголосовать обычно или нажать «🎯 Взять досье» вместо голоса."
+        : (dossier && dossier.targetId
+          ? "Досье открыто выше! Но во 2-м раунде ты не можешь голосовать."
+          : "Вычисли Ларпера. Пиши ассоциации так, чтобы свои поняли, а Ларпер не угадал слово.");
+    } else {
+      document.getElementById("role-memo").textContent = isLeader
+        ? "Ты выбрал это слово и играешь за Мирных. Вычисли Ларпера и не спали слово напрямую!"
+        : "Вычисли Ларпера. Пиши ассоциации к слову так, чтобы свои поняли, что ты в теме, но Ларпер не угадал слово.";
+    }
   }
 
-  ["phase-choose", "phase-intro", "phase-turns", "phase-vote", "phase-lastchance", "screen-end"].forEach(i => {
+  ["phase-choose", "phase-intro", "phase-turns", "phase-vote", "phase-tally", "phase-lastchance", "screen-end"].forEach(i => {
     document.getElementById(i).classList.add("hidden");
   });
+
+  if (ph !== "tally") {
+    clearTallyTimers();
+    renderedTallyKey = "";
+  }
 
   const pnames = {
     choose: "Выбор слова",
     intro: "Подготовка",
-    turns: "Этап " + (roomData.stage || 1) + " • Круг " + (roomData.currentRound || 1),
+    turns: "Этап " + stage + " • Круг " + (roomData.currentRound || 1),
     review: "Читаем ленту",
     vote: "Обсуждение и голосование",
+    tally: "Подсчёт голосов",
     lastchance: "Последний шанс",
     end: "Финал"
   };
@@ -1325,7 +1894,7 @@ function renderState() {
     optsBox.innerHTML = "";
 
     if (isLeader) {
-      const turnKey = "choose_" + (roomData.stage || 1);
+      const turnKey = "choose_" + stage;
       if (lastNotifiedTurnKey !== turnKey) {
         lastNotifiedTurnKey = turnKey;
         triggerHaptic("warning");
@@ -1342,7 +1911,6 @@ function renderState() {
         optsBox.appendChild(b);
       });
     } else {
-      // Без имени в скобках, чтобы не палить роль Ведущего
       document.getElementById("choose-desc").textContent = "⏳ Ждём, пока Ведущий выберет слово из 4 вариантов...";
     }
   } else if (ph === "intro") {
@@ -1358,7 +1926,7 @@ function renderState() {
       const ap = roomData.players[aid];
       const myTurn = (aid === myId && isAlive);
       if (myTurn) {
-        const turnKey = "turn_" + (roomData.stage || 1) + "_" + (roomData.currentRound || 1) + "_" + (roomData.turnIndex || 0);
+        const turnKey = "turn_" + stage + "_" + (roomData.currentRound || 1) + "_" + (roomData.turnIndex || 0);
         if (lastNotifiedTurnKey !== turnKey) {
           lastNotifiedTurnKey = turnKey;
           triggerHaptic("warning");
@@ -1372,10 +1940,26 @@ function renderState() {
     renderFeed();
   } else if (ph === "vote") {
     document.getElementById("phase-vote").classList.remove("hidden");
+    const blockedAnalyst = isAnalystBlockedFromVoting(roomData, myId);
     document.getElementById("chat-controls").classList.toggle("hidden", !isAlive);
-    document.getElementById("btn-skip-vote").classList.toggle("hidden", !isAlive);
+    document.getElementById("btn-skip-vote").classList.toggle("hidden", !isAlive || blockedAnalyst);
+
+    const aBanner = document.getElementById("analyst-vote-banner");
+    if (isAnalyst && isAlive && stage === 1) {
+      aBanner.textContent = "🕵️ Способность Аналитика: ты можешь проголосовать обычно ИЛИ нажать «🎯 Взять досье» на игрока вместо голоса, чтобы узнать его роль во 2-м этапе.";
+      aBanner.classList.remove("hidden");
+    } else if (blockedAnalyst && isAlive) {
+      aBanner.textContent = "🕵️ В 1-м раунде ты взял досье — на этом голосовании ты не можешь голосовать.";
+      aBanner.classList.remove("hidden");
+    } else {
+      aBanner.classList.add("hidden");
+    }
+
     renderChat();
-    renderVotes(isAlive);
+    renderVotes(isAlive, blockedAnalyst);
+  } else if (ph === "tally") {
+    document.getElementById("phase-tally").classList.remove("hidden");
+    renderTallyScreen();
   } else if (ph === "lastchance") {
     document.getElementById("phase-lastchance").classList.remove("hidden");
     const targetId = roomData.targetLarperId || roomData.larperId;
@@ -1387,12 +1971,20 @@ function renderState() {
     document.getElementById("lastchance-controls").classList.toggle("hidden", !isTarget);
   } else if (ph === "end") {
     document.getElementById("screen-end").classList.remove("hidden");
-    const cw = (roomData.winner === "civils");
-    document.getElementById("end-title").textContent = cw ? "🛡️ Победа Мирных!" : "🎭 Победа Ларперов!";
+    const w = roomData.winner;
+    if (w === "civils") {
+      document.getElementById("end-title").textContent = "🛡️ Победа Мирных!";
+    } else if (w === "joker") {
+      document.getElementById("end-title").textContent = "🃏 Победа Джокера!";
+    } else {
+      document.getElementById("end-title").textContent = "🎭 Победа Ларперов!";
+    }
     document.getElementById("end-desc").textContent = roomData.winReason || "";
 
     const larperNames = larpers.map(id => roomData.players[id] ? roomData.players[id].name : "Игрок").join(", ");
     const leaderPl = roomData.players[roomData.leaderId];
+    const jokerPl = roomData.jokerId ? roomData.players[roomData.jokerId] : null;
+    const analystPl = roomData.analystId ? roomData.players[roomData.analystId] : null;
     const labelRole = larpers.length > 1 ? "Ларперами были:" : "Ларпером был:";
 
     const revBox = document.getElementById("end-reveal");
@@ -1402,7 +1994,7 @@ function renderState() {
     d1.textContent = "Секретное слово:";
     const d2 = document.createElement("div");
     d2.style.cssText = "font-size:20px;font-weight:800;margin:4px 0 8px";
-    d2.textContent = roomData.secretWord;
+    d2.textContent = roomData.secretWord || "—";
     const d3 = document.createElement("div");
     d3.style.cssText = "font-size:13px;color:var(--hint)";
     d3.textContent = labelRole + " ";
@@ -1417,7 +2009,7 @@ function renderState() {
     if (leaderPl) {
       const d4 = document.createElement("div");
       d4.style.cssText = "font-size:12px;color:var(--hint);margin-top:4px";
-      d4.textContent = "Слово выбрал Ведущий: ";
+      d4.textContent = "Ведущий: ";
       const st2 = document.createElement("strong");
       st2.style.color = "#c792ea";
       st2.textContent = leaderPl.name;
@@ -1425,34 +2017,142 @@ function renderState() {
       revBox.appendChild(d4);
     }
 
+    if (jokerPl) {
+      const d5 = document.createElement("div");
+      d5.style.cssText = "font-size:12px;color:var(--hint);margin-top:4px";
+      d5.textContent = "🃏 Джокер: ";
+      const st3 = document.createElement("strong");
+      st3.style.color = "#ffb74d";
+      st3.textContent = jokerPl.name + " (слово: " + (roomData.jokerWord || "—") + ")";
+      d5.appendChild(st3);
+      revBox.appendChild(d5);
+    }
+
+    if (analystPl) {
+      const d6 = document.createElement("div");
+      d6.style.cssText = "font-size:12px;color:var(--hint);margin-top:4px";
+      d6.textContent = "🕵️ Аналитик: ";
+      const st4 = document.createElement("strong");
+      st4.style.color = "#48cae4";
+      st4.textContent = analystPl.name;
+      d6.appendChild(st4);
+      revBox.appendChild(d6);
+    }
+
+    const titlesMap = computePlayerTitles(roomData);
     const sb = document.getElementById("end-scoreboard");
     sb.innerHTML = "";
     const sbTitle = document.createElement("div");
     sbTitle.style.cssText = "font-size:13px; font-weight:700; color:var(--hint); margin-bottom:2px;";
-    sbTitle.textContent = "🏆 Таблица очков комнаты:";
+    sbTitle.textContent = "🏆 Таблица очков и титулы матча:";
     sb.appendChild(sbTitle);
 
     const sortedPls = [...pls].sort((a, b) => (scores[b.id] || 0) - (scores[a.id] || 0));
     sortedPls.forEach(p => {
       const row = document.createElement("div");
       row.className = "player-item";
-      const left = document.createElement("span");
+      row.style.alignItems = "flex-start";
+
+      const leftCol = document.createElement("div");
       const role = getPlayerRole(roomData, p.id);
-      const isLarp = (role === "larper");
-      const won = (roomData.winner === "larper" && isLarp) || (roomData.winner === "civils" && !isLarp);
-      left.textContent = p.name + (won ? " (+1)" : "");
+      let delta = 0;
+      if (roomData.winner === "joker" && role === "joker") delta = 2;
+      else if (roomData.winner === "larper" && role === "larper") delta = 1;
+      else if (roomData.winner === "civils" && isPlayerCivilTeam(roomData, p.id)) delta = 1;
+
+      const nameLine = document.createElement("div");
+      nameLine.style.fontWeight = "600";
+      nameLine.textContent = p.name + (delta > 0 ? " (+" + delta + ")" : "");
+      leftCol.appendChild(nameLine);
+
+      const pTitles = titlesMap[p.id] || [];
+      if (pTitles.length > 0) {
+        const titlesWrap = document.createElement("div");
+        pTitles.forEach(t => {
+          const tp = document.createElement("span");
+          tp.className = "title-pill";
+          tp.textContent = t;
+          titlesWrap.appendChild(tp);
+        });
+        leftCol.appendChild(titlesWrap);
+      }
 
       const right = document.createElement("span");
       right.className = "badge badge-score";
       right.textContent = "🏆 " + (scores[p.id] || 0);
 
-      row.appendChild(left);
+      row.appendChild(leftCol);
       row.appendChild(right);
       sb.appendChild(row);
     });
 
     document.getElementById("btn-restart").classList.toggle("hidden", !isHost);
   }
+}
+
+// Поэтапный рендер итогов голосования на JS-таймерах (3.5с голоса -> 3.5с вердикт)
+function renderTallyScreen() {
+  const td = roomData.tallyData;
+  if (!td) return;
+  if (renderedTallyKey === td.id) return;
+  renderedTallyKey = td.id;
+
+  clearTallyTimers();
+
+  const stepVotes = document.getElementById("tally-step-votes");
+  const stepVerdict = document.getElementById("tally-step-verdict");
+  const listEl = document.getElementById("tally-votes-list");
+  const verdictBox = document.getElementById("tally-verdict-box");
+
+  stepVotes.className = "tally-step-box tally-step-hidden";
+  stepVerdict.className = "tally-step-box tally-step-hidden";
+
+  listEl.innerHTML = "";
+  const entries = Array.isArray(td.entries) ? td.entries : Object.values(td.entries || {});
+  if (!entries.length) {
+    const empty = document.createElement("div");
+    empty.className = "sub";
+    empty.textContent = "Никто не успел проголосовать";
+    listEl.appendChild(empty);
+  } else {
+    entries.forEach(item => {
+      const row = document.createElement("div");
+      row.className = "player-item";
+      const s1 = document.createElement("span");
+      s1.style.fontWeight = "700";
+      s1.textContent = item.voterName;
+      const s2 = document.createElement("span");
+      s2.style.color = "var(--hint)";
+      s2.textContent = "→ " + item.targetLabel;
+      row.appendChild(s1);
+      row.appendChild(s2);
+      listEl.appendChild(row);
+    });
+  }
+
+  verdictBox.innerHTML = "";
+  const vTitle = document.createElement("div");
+  vTitle.style.cssText = "font-size:17px; font-weight:800; margin-bottom:6px;";
+  vTitle.textContent = td.verdictTitle || "Итог";
+  const vDesc = document.createElement("div");
+  vDesc.style.cssText = "font-size:13px; color:var(--hint); line-height:1.4;";
+  vDesc.textContent = td.verdictDesc || "";
+  verdictBox.appendChild(vTitle);
+  verdictBox.appendChild(vDesc);
+
+  // Шаг 1: плавно показываем список голосов
+  const t1 = setTimeout(() => {
+    stepVotes.className = "tally-step-box tally-step-visible";
+    triggerHaptic("light");
+  }, 80);
+
+  // Шаг 2: через 3.5 секунды плавно показываем вердикт
+  const t2 = setTimeout(() => {
+    stepVerdict.className = "tally-step-box tally-step-visible";
+    triggerHaptic("medium");
+  }, 3500);
+
+  tallyTimers.push(t1, t2);
 }
 
 function renderFeed() {
@@ -1525,16 +2225,22 @@ function renderChat() {
   b.scrollTop = b.scrollHeight;
 }
 
-function renderVotes(isAlive) {
+function renderVotes(isAlive, blockedAnalyst) {
   const vl = document.getElementById("vote-list");
   const pls = Object.values(roomData.players || {});
   const votes = roomData.votes || {};
   const mv = votes[myId];
+  const isAnalystStage1 = (getPlayerRole(roomData, myId) === "analyst") && ((roomData.stage || 1) === 1) && isAlive;
+  const dossierTargetId = (roomData.analystDossier && roomData.analystDossier.targetId) || null;
 
   vl.innerHTML = "";
   pls.forEach(p => {
+    const wrap = document.createElement("div");
+    wrap.style.marginBottom = "8px";
+
     const b = document.createElement("button");
     b.className = "btn-sec vote-btn";
+    b.style.marginBottom = "0";
     const left = document.createElement("span");
     const right = document.createElement("span");
     const hasVoted = Boolean(votes[p.id]);
@@ -1544,10 +2250,10 @@ function renderVotes(isAlive) {
       left.className = "player-dead";
       left.textContent = p.name;
       right.textContent = "💀 Выбыл";
-    } else if (p.id === myId || !isAlive) {
+    } else if (p.id === myId || !isAlive || blockedAnalyst) {
       b.disabled = true;
       left.textContent = (hasVoted ? "✅ " : "⏳ ") + p.name;
-      right.textContent = (p.id === myId ? "Это ты" : "");
+      right.textContent = (p.id === myId ? "Это ты" : (isAnalystBlockedFromVoting(roomData, p.id) ? "🕵️ Досье" : ""));
     } else {
       if (mv === p.id) b.style.borderColor = "var(--btn)";
       left.textContent = (hasVoted ? "✅ " : "⏳ ") + p.name;
@@ -1556,12 +2262,25 @@ function renderVotes(isAlive) {
     }
     b.appendChild(left);
     b.appendChild(right);
-    vl.appendChild(b);
+    wrap.appendChild(b);
+
+    // Кнопка Аналитика «🎯 Взять досье» на 1-м голосовании вместо голоса
+    if (isAnalystStage1 && p.alive && p.id !== myId) {
+      const dBtn = document.createElement("button");
+      const isPickedDossier = (mv === "DOSSIER" && dossierTargetId === p.id);
+      dBtn.className = "btn-dossier" + (isPickedDossier ? " active" : "");
+      dBtn.textContent = isPickedDossier ? "✅ Досье взято на " + p.name : "🎯 Взять досье на " + p.name;
+      dBtn.onclick = () => takeAnalystDossier(p.id);
+      wrap.appendChild(dBtn);
+    }
+
+    vl.appendChild(wrap);
   });
 
   document.getElementById("btn-skip-vote").style.borderColor = (mv === "SKIP") ? "var(--btn)" : "var(--border)";
-  const aliveCnt = pls.filter(p => p.alive).length;
-  document.getElementById("vote-status").textContent = "Проголосовало: " + Object.keys(votes).length + " из " + aliveCnt;
+  const eligibleCnt = pls.filter(p => p.alive && !isAnalystBlockedFromVoting(roomData, p.id)).length;
+  const votedCnt = pls.filter(p => p.alive && !isAnalystBlockedFromVoting(roomData, p.id) && Boolean(votes[p.id])).length;
+  document.getElementById("vote-status").textContent = "Проголосовало: " + votedCnt + " из " + eligibleCnt;
 }
 
 function setupTimer(isHost) {
@@ -1588,7 +2307,9 @@ function setupTimer(isHost) {
       } else if (roomData.phase === "review") {
         startVotePhase();
       } else if (roomData.phase === "vote") {
-        tallyVotes(roomData.votes || {});
+        startTallyPhase(roomData.votes || {});
+      } else if (roomData.phase === "tally") {
+        finalizeTallyOutcome();
       } else if (roomData.phase === "lastchance") {
         const targetId = roomData.targetLarperId || roomData.larperId;
         const caughtName = roomData.players[targetId] ? roomData.players[targetId].name : "Ларпер";
