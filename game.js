@@ -202,9 +202,10 @@ function getLevelFromXp(xp) {
 
 function checkIsAdmin() {
   if (ADMIN_IDS.includes(myId) || (rawTgNumId && ADMIN_IDS.includes(rawTgNumId))) return true;
-  if (localStorage.getItem("larper_admin_unlocked") === "1") return true;
   return false;
 }
+
+
 
 function refreshAdminButton() {
   const btn = document.getElementById("btn-admin-open");
