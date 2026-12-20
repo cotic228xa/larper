@@ -3,7 +3,8 @@ const BOT_USERNAME = "Larper_play_bot";
 const APP_VERSION = "1.0-beta";
 
 // Укажи свой постоянный числовой Telegram ID (узнать можно в Настройках -> Твой ID внутри игры)
-const ADMIN_IDS = [];
+const ADMIN_IDS = ["tg_5334002062", "5334002062"];
+
 
 const firebaseConfig = {
   apiKey: "AIzaSyC13WKtJ90J-gEanvdVjQx68XEn6XOUEWU",
