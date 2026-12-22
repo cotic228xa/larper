@@ -1,8 +1,8 @@
 
 :root {
-  --bg: var(--tg-theme-bg-color, #0f1218);
-  --sec-bg: var(--tg-theme-secondary-bg-color, #181d27);
-  --text: var(--tg-theme-text-color, #f1f5f9);
+  --bg: var(--tg-theme-bg-color, #0c1017);
+  --sec-bg: var(--tg-theme-secondary-bg-color, #161c28);
+  --text: var(--tg-theme-text-color, #f8fafc);
   --hint: var(--tg-theme-hint-color, #94a3b8);
   --btn: var(--tg-theme-button-color, #3390ec);
   --btn-text: var(--tg-theme-button-text-color, #ffffff);
@@ -13,7 +13,7 @@
   --joker: #f97316;
   --analyst: #06b6d4;
   --ghost: #a855f7;
-  --border: rgba(255, 255, 255, 0.09);
+  --border: rgba(255, 255, 255, 0.1);
 }
 
 * {
@@ -28,7 +28,7 @@ body {
   background: var(--bg);
   color: var(--text);
   min-height: 100vh;
-  padding: 12px 14px 24px;
+  padding: 12px 14px 26px;
   display: flex;
   flex-direction: column;
   position: relative;
@@ -36,9 +36,14 @@ body {
   transition: background 0.3s ease, color 0.3s ease;
 }
 
-/* Новогодняя атмосфера и плавный фоновый снегопад */
+/* Новогодний зимний фон со снежным узором и плавным снегопадом */
 body.theme-newyear {
-  background: radial-gradient(circle at 50% 0%, #17263b 0%, #0d131f 65%, #090d16 100%);
+  background-color: #081524;
+  background-image:
+    radial-gradient(circle at 18% 12%, rgba(56, 189, 248, 0.16) 0%, transparent 42%),
+    radial-gradient(circle at 84% 22%, rgba(239, 68, 68, 0.12) 0%, transparent 38%),
+    radial-gradient(circle at 50% 88%, rgba(34, 197, 94, 0.11) 0%, transparent 48%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120'%3E%3Cg fill='none' stroke='rgba(186,230,253,0.08)' stroke-width='1.2'%3E%3Cpath d='M30 14v32M14 30h32M19 19l22 22M41 19L19 41'/%3E%3Ccircle cx='90' cy='85' r='2' fill='rgba(255,255,255,0.12)'/%3E%3Ccircle cx='65' cy='25' r='1.5' fill='rgba(186,230,253,0.14)'/%3E%3Ccircle cx='22' cy='92' r='1.5' fill='rgba(255,255,255,0.1)'/%3E%3C/g%3E%3C/svg%3E");
 }
 
 .snow-layer {
@@ -47,19 +52,19 @@ body.theme-newyear {
   pointer-events: none;
   z-index: 0;
   background-image:
-    radial-gradient(2px 2px at 20px 30px, rgba(255, 255, 255, 0.55), transparent),
-    radial-gradient(2px 2px at 90px 140px, rgba(186, 230, 253, 0.5), transparent),
-    radial-gradient(3px 3px at 160px 70px, rgba(255, 255, 255, 0.4), transparent),
-    radial-gradient(2px 2px at 240px 190px, rgba(186, 230, 253, 0.45), transparent),
-    radial-gradient(2.5px 2.5px at 310px 50px, rgba(255, 255, 255, 0.5), transparent);
-  background-size: 350px 260px;
-  animation: snowFall 14s linear infinite;
-  opacity: 0.65;
+    radial-gradient(2.5px 2.5px at 24px 36px, rgba(255, 255, 255, 0.68), transparent),
+    radial-gradient(2px 2px at 96px 140px, rgba(186, 230, 253, 0.6), transparent),
+    radial-gradient(3px 3px at 175px 68px, rgba(255, 255, 255, 0.52), transparent),
+    radial-gradient(2px 2px at 250px 185px, rgba(186, 230, 253, 0.58), transparent),
+    radial-gradient(2.5px 2.5px at 315px 45px, rgba(255, 255, 255, 0.62), transparent);
+  background-size: 360px 260px;
+  animation: snowFall 13s linear infinite;
+  opacity: 0.78;
 }
 
 @keyframes snowFall {
   0% { background-position: 0 0, 0 0, 0 0, 0 0, 0 0; }
-  100% { background-position: 70px 520px, -40px 520px, 50px 520px, -30px 520px, 60px 520px; }
+  100% { background-position: 72px 520px, -45px 520px, 54px 520px, -32px 520px, 64px 520px; }
 }
 
 .container {
@@ -75,12 +80,13 @@ body.theme-newyear {
 }
 
 .card {
-  background: var(--sec-bg);
+  background: rgba(20, 27, 40, 0.9);
   border: 1px solid var(--border);
   border-radius: 16px;
   padding: 15px;
-  backdrop-filter: blur(6px);
-  transition: transform 0.25s ease, opacity 0.25s ease, border-color 0.25s ease;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+  backdrop-filter: blur(8px);
+  transition: transform 0.25s ease, opacity 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
 }
 
 h1 {
@@ -107,7 +113,7 @@ input, textarea {
   padding: 11px 13px;
   border-radius: 12px;
   border: 1px solid var(--border);
-  background: rgba(11, 15, 23, 0.78);
+  background: rgba(9, 13, 21, 0.85);
   color: var(--text);
   font-size: 14px;
   outline: none;
@@ -137,7 +143,7 @@ button {
 }
 
 button:active {
-  opacity: 0.84;
+  opacity: 0.86;
   transform: scale(0.985);
 }
 
@@ -148,7 +154,7 @@ button:disabled {
 }
 
 .btn-sec {
-  background: rgba(255, 255, 255, 0.04);
+  background: rgba(255, 255, 255, 0.05);
   border: 1px solid var(--border);
   color: var(--text);
 }
@@ -163,6 +169,12 @@ button:disabled {
   color: #ffffff;
 }
 
+.btn-vip-grad {
+  background: linear-gradient(135deg, #f59e0b 0%, #ea580c 100%);
+  color: #ffffff;
+  box-shadow: 0 4px 14px rgba(245, 158, 11, 0.35);
+}
+
 .btn-sm {
   padding: 7px 12px;
   font-size: 12.5px;
@@ -174,7 +186,7 @@ button:disabled {
   padding: 6px 10px;
   font-size: 13.5px;
   border-radius: 10px;
-  background: var(--sec-bg);
+  background: rgba(20, 27, 40, 0.9);
   border: 1px solid var(--border);
   color: var(--text);
   display: inline-flex;
@@ -187,9 +199,9 @@ button:disabled {
   padding: 4px 9px;
   font-size: 12px;
   border-radius: 8px;
-  background: rgba(239, 68, 68, 0.18);
-  color: #f87171;
-  border: 1px solid rgba(239, 68, 68, 0.35);
+  background: rgba(239, 68, 68, 0.2);
+  color: #fca5a5;
+  border: 1px solid rgba(239, 68, 68, 0.4);
 }
 
 .btn-dossier {
@@ -198,7 +210,7 @@ button:disabled {
   padding: 9px 12px;
   font-size: 12.5px;
   border-radius: 10px;
-  background: rgba(6, 182, 212, 0.16);
+  background: rgba(6, 182, 212, 0.18);
   color: #67e8f9;
   border: 1px solid rgba(6, 182, 212, 0.45);
 }
@@ -231,39 +243,16 @@ button:disabled {
   border-radius: 999px;
   font-size: 11.5px;
   font-weight: 700;
-  background: rgba(51, 144, 236, 0.18);
+  background: rgba(51, 144, 236, 0.2);
   color: #60a5fa;
 }
 
-.badge-larper {
-  background: rgba(239, 68, 68, 0.2);
-  color: #f87171;
-}
-
-.badge-civil {
-  background: rgba(34, 197, 94, 0.2);
-  color: #4ade80;
-}
-
-.badge-leader {
-  background: rgba(168, 85, 247, 0.22);
-  color: #d8b4fe;
-}
-
-.badge-joker {
-  background: rgba(249, 115, 22, 0.22);
-  color: #fdba74;
-}
-
-.badge-analyst {
-  background: rgba(6, 182, 212, 0.22);
-  color: #67e8f9;
-}
-
-.badge-score {
-  background: rgba(245, 158, 11, 0.2);
-  color: #fde047;
-}
+.badge-larper { background: rgba(239, 68, 68, 0.22); color: #fca5a5; }
+.badge-civil { background: rgba(34, 197, 94, 0.22); color: #86efac; }
+.badge-leader { background: rgba(168, 85, 247, 0.24); color: #e9d5ff; }
+.badge-joker { background: rgba(249, 115, 22, 0.24); color: #fed7aa; }
+.badge-analyst { background: rgba(6, 182, 212, 0.24); color: #a5f3fc; }
+.badge-score { background: rgba(245, 158, 11, 0.22); color: #fde047; }
 
 .title-pill {
   display: inline-block;
@@ -271,13 +260,12 @@ button:disabled {
   border-radius: 999px;
   font-size: 11px;
   font-weight: 700;
-  background: rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.1);
   color: var(--text);
   margin-right: 4px;
   margin-top: 4px;
 }
 
-/* Плашка состава ролей и живых игроков */
 .roster-bar {
   display: flex;
   justify-content: space-between;
@@ -285,22 +273,16 @@ button:disabled {
   gap: 8px;
   padding: 8px 12px;
   border-radius: 12px;
-  background: var(--sec-bg);
+  background: rgba(20, 27, 40, 0.9);
   border: 1px solid var(--border);
   font-size: 12px;
   font-weight: 700;
   flex-wrap: wrap;
 }
 
-.roster-left {
-  color: var(--hint);
-}
+.roster-left { color: var(--hint); }
+.roster-right { color: #4ade80; }
 
-.roster-right {
-  color: #4ade80;
-}
-
-/* Быстрые шаблоны в чате обсуждения */
 .quick-chat-row {
   display: flex;
   gap: 6px;
@@ -313,7 +295,7 @@ button:disabled {
   font-size: 12px;
   font-weight: 600;
   border-radius: 10px;
-  background: rgba(11, 15, 23, 0.75);
+  background: rgba(9, 13, 21, 0.8);
   border: 1px solid var(--border);
   color: var(--text);
   white-space: nowrap;
@@ -321,21 +303,19 @@ button:disabled {
   text-overflow: ellipsis;
 }
 
-/* Чат призраков */
 .ghost-card {
-  background: rgba(168, 85, 247, 0.08);
-  border: 1px solid rgba(168, 85, 247, 0.35);
+  background: rgba(168, 85, 247, 0.1);
+  border: 1px solid rgba(168, 85, 247, 0.4);
 }
 
 .ghost-line {
   font-size: 13px;
-  background: rgba(11, 15, 23, 0.78);
-  border: 1px solid rgba(168, 85, 247, 0.22);
+  background: rgba(9, 13, 21, 0.82);
+  border: 1px solid rgba(168, 85, 247, 0.25);
   padding: 7px 10px;
   border-radius: 10px;
 }
 
-/* Анимации */
 @keyframes fadeSlideUp {
   from { opacity: 0; transform: translateY(8px); }
   to { opacity: 1; transform: translateY(0); }
@@ -357,88 +337,30 @@ button:disabled {
   100% { transform: perspective(900px) rotateY(0deg) scale(1); opacity: 1; }
 }
 
-.anim-fade-up {
-  animation: fadeSlideUp 0.25s ease forwards;
-}
-
-.role-flip-wrapper {
-  perspective: 900px;
-}
-
-.role-flip-anim {
-  animation: roleFlip3D 0.55s cubic-bezier(0.22, 1, 0.36, 1) forwards;
-  transform-style: preserve-3d;
-}
+.anim-fade-up { animation: fadeSlideUp 0.25s ease forwards; }
+.role-flip-wrapper { perspective: 900px; }
+.role-flip-anim { animation: roleFlip3D 0.55s cubic-bezier(0.22, 1, 0.36, 1) forwards; transform-style: preserve-3d; }
 
 .role-box {
   border-radius: 14px;
   padding: 14px;
   border: 1px solid var(--border);
-  background: rgba(255, 255, 255, 0.03);
+  background: rgba(9, 13, 21, 0.65);
+  transition: border-color 0.25s ease, box-shadow 0.25s ease;
 }
 
-.role-larper {
-  border-color: rgba(239, 68, 68, 0.48);
-  background: rgba(239, 68, 68, 0.08);
-}
+.role-larper { border-color: rgba(239, 68, 68, 0.55); background: rgba(239, 68, 68, 0.1); }
+.role-civil { border-color: rgba(34, 197, 94, 0.55); background: rgba(34, 197, 94, 0.1); }
+.role-leader { border-color: rgba(168, 85, 247, 0.55); background: rgba(168, 85, 247, 0.12); }
+.role-joker { border-color: rgba(249, 115, 22, 0.55); background: rgba(249, 115, 22, 0.12); }
+.role-analyst { border-color: rgba(6, 182, 212, 0.55); background: rgba(6, 182, 212, 0.12); }
 
-.role-civil {
-  border-color: rgba(34, 197, 94, 0.48);
-  background: rgba(34, 197, 94, 0.08);
-}
+.word-big { font-size: 21px; font-weight: 800; margin: 4px 0; letter-spacing: 0.3px; }
+.ally-info { font-size: 13px; font-weight: 700; color: #fca5a5; margin-top: 4px; }
+.dossier-info { font-size: 13px; font-weight: 700; color: #67e8f9; margin-top: 6px; padding: 8px 10px; border-radius: 10px; background: rgba(6, 182, 212, 0.16); border: 1px solid rgba(6, 182, 212, 0.4); }
+.memo { font-size: 13px; color: var(--hint); line-height: 1.4; margin-top: 6px; }
 
-.role-leader {
-  border-color: rgba(168, 85, 247, 0.5);
-  background: rgba(168, 85, 247, 0.1);
-}
-
-.role-joker {
-  border-color: rgba(249, 115, 22, 0.5);
-  background: rgba(249, 115, 22, 0.1);
-}
-
-.role-analyst {
-  border-color: rgba(6, 182, 212, 0.5);
-  background: rgba(6, 182, 212, 0.1);
-}
-
-.word-big {
-  font-size: 21px;
-  font-weight: 800;
-  margin: 4px 0;
-  letter-spacing: 0.3px;
-}
-
-.ally-info {
-  font-size: 13px;
-  font-weight: 700;
-  color: #fca5a5;
-  margin-top: 4px;
-}
-
-.dossier-info {
-  font-size: 13px;
-  font-weight: 700;
-  color: #67e8f9;
-  margin-top: 6px;
-  padding: 8px 10px;
-  border-radius: 10px;
-  background: rgba(6, 182, 212, 0.14);
-  border: 1px solid rgba(6, 182, 212, 0.35);
-}
-
-.memo {
-  font-size: 13px;
-  color: var(--hint);
-  line-height: 1.4;
-  margin-top: 6px;
-}
-
-.list {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
+.list { display: flex; flex-direction: column; gap: 8px; }
 
 .player-item {
   display: flex;
@@ -446,18 +368,16 @@ button:disabled {
   align-items: center;
   padding: 10px 12px;
   border-radius: 12px;
-  background: rgba(11, 15, 23, 0.72);
+  background: rgba(9, 13, 21, 0.78);
   border: 1px solid var(--border);
   font-size: 14px;
+  transition: border-color 0.25s ease, box-shadow 0.25s ease;
 }
 
-.player-dead {
-  opacity: 0.45;
-  text-decoration: line-through;
-}
+.player-dead { opacity: 0.45; text-decoration: line-through; }
 
 .feed-msg {
-  background: rgba(11, 15, 23, 0.75);
+  background: rgba(9, 13, 21, 0.8);
   border-radius: 12px;
   padding: 10px 12px;
   border: 1px solid var(--border);
@@ -471,40 +391,21 @@ button:disabled {
   margin-bottom: 4px;
 }
 
-.feed-text {
-  font-size: 15px;
-  font-weight: 600;
-  word-break: break-word;
-}
+.feed-text { font-size: 15px; font-weight: 600; word-break: break-word; }
+.feed-skipped { color: var(--warn); font-style: italic; font-weight: 500; }
 
-.feed-skipped {
-  color: var(--warn);
-  font-style: italic;
-  font-weight: 500;
-}
-
-.reactions {
-  display: flex;
-  gap: 6px;
-  margin-top: 8px;
-  flex-wrap: wrap;
-}
-
+.reactions { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
 .react-btn {
   width: auto;
   padding: 4px 9px;
   border-radius: 999px;
   font-size: 12px;
   font-weight: 600;
-  background: var(--sec-bg);
+  background: rgba(20, 27, 40, 0.9);
   color: var(--text);
   border: 1px solid var(--border);
 }
-
-.react-btn.active {
-  border-color: var(--btn);
-  background: rgba(51, 144, 236, 0.22);
-}
+.react-btn.active { border-color: var(--btn); background: rgba(51, 144, 236, 0.24); }
 
 .timer-bar {
   display: flex;
@@ -512,17 +413,13 @@ button:disabled {
   align-items: center;
   padding: 10px 14px;
   border-radius: 12px;
-  background: var(--sec-bg);
+  background: rgba(20, 27, 40, 0.9);
   border: 1px solid var(--border);
   font-weight: 700;
   font-size: 14px;
 }
 
-.timer-num {
-  color: var(--warn);
-  font-variant-numeric: tabular-nums;
-  font-size: 16px;
-}
+.timer-num { color: var(--warn); font-variant-numeric: tabular-nums; font-size: 16px; }
 
 .chat-box {
   max-height: 170px;
@@ -535,7 +432,7 @@ button:disabled {
 
 .chat-line {
   font-size: 13px;
-  background: rgba(11, 15, 23, 0.75);
+  background: rgba(9, 13, 21, 0.8);
   padding: 7px 10px;
   border-radius: 10px;
 }
@@ -548,27 +445,17 @@ button:disabled {
   margin-bottom: 6px;
 }
 
-.hidden {
-  display: none !important;
-}
+.hidden { display: none !important; }
 
-.pill-group {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-}
+.pill-group { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.pill-group-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
 
-.pill-group-3 {
-  display: grid;
-  grid-template-columns: 1fr 1fr 1fr;
-  gap: 8px;
-}
-
+/* Кнопки выбора стилей — чёткие и яркие, без серого тумана на эмодзи */
 .pill {
   padding: 9px 10px;
   border-radius: 11px;
   border: 1px solid var(--border);
-  background: rgba(11, 15, 23, 0.72);
+  background: rgba(9, 13, 21, 0.82);
   color: var(--text);
   font-size: 12.5px;
   font-weight: 600;
@@ -579,16 +466,30 @@ button:disabled {
 
 .pill.selected {
   border-color: var(--btn);
-  background: rgba(51, 144, 236, 0.2);
-  color: #60a5fa;
+  background: rgba(51, 144, 236, 0.22);
+  color: #93c5fd;
+  box-shadow: 0 0 10px rgba(51, 144, 236, 0.22);
+}
+
+.pill.locked {
+  border-style: dashed;
+  border-color: rgba(255, 255, 255, 0.12);
+  color: var(--hint);
+}
+
+.vip-box {
+  border-radius: 14px;
+  padding: 12px;
+  background: linear-gradient(145deg, rgba(245, 158, 11, 0.12) 0%, rgba(168, 85, 247, 0.1) 100%);
+  border: 1px solid rgba(245, 158, 11, 0.38);
 }
 
 .choice-btn {
   text-align: center;
   padding: 13px;
   border-radius: 12px;
-  border: 1px solid rgba(168, 85, 247, 0.45);
-  background: rgba(11, 15, 23, 0.78);
+  border: 1px solid rgba(168, 85, 247, 0.48);
+  background: rgba(9, 13, 21, 0.84);
   color: var(--text);
   font-size: 14.5px;
   font-weight: 700;
@@ -598,8 +499,8 @@ button:disabled {
 .alert-box {
   padding: 10px 12px;
   border-radius: 12px;
-  background: rgba(245, 158, 11, 0.14);
-  border: 1px solid rgba(245, 158, 11, 0.4);
+  background: rgba(245, 158, 11, 0.15);
+  border: 1px solid rgba(245, 158, 11, 0.42);
   color: #fde047;
   font-size: 13px;
   text-align: center;
@@ -609,7 +510,7 @@ button:disabled {
 .modal-backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.72);
+  background: rgba(0, 0, 0, 0.74);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -623,10 +524,11 @@ button:disabled {
   width: 100%;
   max-height: 86vh;
   overflow-y: auto;
-  background: var(--sec-bg);
-  border: 1px solid var(--border);
+  background: #131924;
+  border: 1px solid rgba(255, 255, 255, 0.12);
   border-radius: 18px;
   padding: 16px;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.5);
   animation: modalScaleIn 0.22s ease;
 }
 
@@ -639,55 +541,33 @@ button:disabled {
   border-bottom: 1px solid var(--border);
 }
 
-.rules-section {
-  margin-bottom: 12px;
-  font-size: 13px;
-  line-height: 1.45;
-}
-
-.rules-section h3 {
-  font-size: 14px;
-  font-weight: 700;
-  margin-bottom: 4px;
-  color: #60a5fa;
-}
-
+.rules-section { margin-bottom: 12px; font-size: 13px; line-height: 1.45; }
+.rules-section h3 { font-size: 14px; font-weight: 700; margin-bottom: 4px; color: #60a5fa; }
 .role-rule-item {
-  background: rgba(11, 15, 23, 0.72);
+  background: rgba(9, 13, 21, 0.78);
   padding: 8px 10px;
   border-radius: 10px;
   margin-bottom: 6px;
   border: 1px solid var(--border);
 }
 
-.tally-step-box {
-  transition: opacity 0.35s ease, transform 0.35s ease;
-}
-
-.tally-step-hidden {
-  opacity: 0;
-  transform: translateY(8px);
-}
-
-.tally-step-visible {
-  opacity: 1;
-  transform: translateY(0);
-}
+.tally-step-box { transition: opacity 0.35s ease, transform 0.35s ease; }
+.tally-step-hidden { opacity: 0; transform: translateY(8px); }
+.tally-step-visible { opacity: 1; transform: translateY(0); }
 
 .verdict-card {
   padding: 14px;
   border-radius: 14px;
-  background: rgba(11, 15, 23, 0.78);
+  background: rgba(9, 13, 21, 0.84);
   border: 1px solid var(--border);
   text-align: center;
 }
 
-/* Прогресс XP в профиле */
 .xp-bar-bg {
   width: 100%;
   height: 8px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.12);
   overflow: hidden;
 }
 
@@ -695,51 +575,99 @@ button:disabled {
   height: 100%;
   width: 0%;
   border-radius: 999px;
-  background: linear-gradient(90deg, #3390ec, #22c55e);
+  background: linear-gradient(90deg, #38bdf8, #22c55e);
   transition: width 0.3s ease;
 }
 
 /* ============================================================================
-   ЦВЕТА НИКОВ (10 УРОВНЕЙ + VIP)
+   ВСЕ ЦВЕТА НИКОВ (10 УРОВНЕЙ + 5 ЭКСКЛЮЗИВНЫХ VIP-ГРАДИЕНТОВ)
    ============================================================================ */
-.nick-lvl-1 { color: #86efac; }
-.nick-lvl-2 { color: #7dd3fc; }
-.nick-lvl-3 { color: #d8b4fe; }
-.nick-lvl-4 { color: #fdba74; }
-.nick-lvl-5 { color: #fde047; }
-.nick-lvl-6 { color: #67e8f9; text-shadow: 0 0 8px rgba(103, 232, 249, 0.4); }
-.nick-lvl-7 { color: #f9a8d4; text-shadow: 0 0 8px rgba(249, 168, 212, 0.4); }
-.nick-lvl-8 { color: #a5b4fc; text-shadow: 0 0 10px rgba(165, 180, 252, 0.5); }
-.nick-lvl-9 { color: #fca5a5; text-shadow: 0 0 10px rgba(252, 165, 165, 0.55); }
+.nick-lvl-1 { color: #4ade80; font-weight: 800; }
+.nick-lvl-2 { color: #38bdf8; font-weight: 800; }
+.nick-lvl-3 { color: #c084fc; font-weight: 800; }
+.nick-lvl-4 { color: #fb923c; font-weight: 800; }
+.nick-lvl-5 { color: #facc15; font-weight: 800; text-shadow: 0 0 8px rgba(250, 204, 21, 0.35); }
+.nick-lvl-6 { color: #22d3ee; font-weight: 800; text-shadow: 0 0 10px rgba(34, 211, 238, 0.45); }
+.nick-lvl-7 { color: #f472b6; font-weight: 800; text-shadow: 0 0 10px rgba(244, 114, 182, 0.45); }
+.nick-lvl-8 { color: #818cf8; font-weight: 800; text-shadow: 0 0 10px rgba(129, 140, 248, 0.5); }
+.nick-lvl-9 { color: #fb7185; font-weight: 800; text-shadow: 0 0 12px rgba(251, 113, 133, 0.55); }
 .nick-lvl-10 {
+  font-weight: 900;
   background: linear-gradient(90deg, #fde047, #f97316, #fde047);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
 }
+
+.nick-vip-neon {
+  font-weight: 900;
+  background: linear-gradient(90deg, #e879f9, #38bdf8, #a855f7);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 0 6px rgba(168, 85, 247, 0.5));
+}
 .nick-vip-gold {
-  color: #fde047;
-  text-shadow: 0 0 10px rgba(253, 224, 71, 0.55);
+  font-weight: 900;
+  background: linear-gradient(90deg, #fef08a, #f59e0b, #fde047);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 0 6px rgba(245, 158, 11, 0.5));
+}
+.nick-vip-cyber {
+  font-weight: 900;
+  background: linear-gradient(90deg, #22d3ee, #4ade80, #06b6d4);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 0 6px rgba(34, 211, 238, 0.5));
+}
+.nick-vip-fire {
+  font-weight: 900;
+  background: linear-gradient(90deg, #fde047, #ef4444, #f97316);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 0 6px rgba(239, 68, 68, 0.5));
 }
 .nick-vip-frost {
-  color: #bae6fd;
-  text-shadow: 0 0 12px rgba(56, 189, 248, 0.75);
+  font-weight: 900;
+  background: linear-gradient(90deg, #ffffff, #7dd3fc, #38bdf8);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 0 8px rgba(56, 189, 248, 0.65));
 }
 
 /* ============================================================================
-   РАМКИ КАРТОЧЕК (10 УРОВНЕЙ + VIP)
+   ВСЕ РАМКИ КАРТОЧЕК (10 УРОВНЕЙ + 5 ЭКСКЛЮЗИВНЫХ VIP-РАМОК СО СВЕЧЕНИЕМ)
    ============================================================================ */
-.frame-lvl-1 { border: 1.5px solid #4ade80 !important; }
-.frame-lvl-2 { border: 1.5px solid #38bdf8 !important; }
-.frame-lvl-3 { border: 1.5px solid #c084fc !important; }
-.frame-lvl-4 { border: 1.5px solid #fb923c !important; }
-.frame-lvl-5 { border: 1.5px solid #facc15 !important; }
-.frame-lvl-6 { border: 1.5px solid #22d3ee !important; box-shadow: 0 0 10px rgba(34, 211, 238, 0.25); }
-.frame-lvl-7 { border: 1.5px solid #f472b6 !important; box-shadow: 0 0 10px rgba(244, 114, 182, 0.25); }
-.frame-lvl-8 { border: 1.5px solid #818cf8 !important; box-shadow: 0 0 12px rgba(129, 140, 248, 0.3); }
-.frame-lvl-9 { border: 1.5px solid #f87171 !important; box-shadow: 0 0 12px rgba(248, 113, 113, 0.35); }
-.frame-lvl-10 { border: 1.5px solid #fde047 !important; box-shadow: 0 0 14px rgba(253, 224, 71, 0.4); }
-.frame-vip-neon { border: 1.5px solid #a855f7 !important; box-shadow: 0 0 14px rgba(168, 85, 247, 0.45); }
-.frame-vip-newyear { border: 1.5px solid #38bdf8 !important; box-shadow: 0 0 14px rgba(56, 189, 248, 0.45); }
+.frame-lvl-1 { border: 1.5px solid #4ade80 !important; box-shadow: 0 0 8px rgba(74, 222, 128, 0.25); }
+.frame-lvl-2 { border: 1.5px solid #38bdf8 !important; box-shadow: 0 0 8px rgba(56, 189, 248, 0.25); }
+.frame-lvl-3 { border: 1.5px solid #c084fc !important; box-shadow: 0 0 10px rgba(192, 132, 252, 0.28); }
+.frame-lvl-4 { border: 1.5px solid #fb923c !important; box-shadow: 0 0 10px rgba(251, 146, 60, 0.28); }
+.frame-lvl-5 { border: 1.5px solid #facc15 !important; box-shadow: 0 0 12px rgba(250, 204, 21, 0.32); }
+.frame-lvl-6 { border: 1.5px solid #22d3ee !important; box-shadow: 0 0 12px rgba(34, 211, 238, 0.35); }
+.frame-lvl-7 { border: 1.5px solid #f472b6 !important; box-shadow: 0 0 12px rgba(244, 114, 182, 0.35); }
+.frame-lvl-8 { border: 1.5px solid #818cf8 !important; box-shadow: 0 0 14px rgba(129, 140, 248, 0.4); }
+.frame-lvl-9 { border: 1.5px solid #fb7185 !important; box-shadow: 0 0 14px rgba(251, 113, 133, 0.42); }
+.frame-lvl-10 { border: 1.5px solid #fde047 !important; box-shadow: 0 0 16px rgba(253, 224, 71, 0.5); }
+
+.frame-vip-neon {
+  border: 1.5px solid #d946ef !important;
+  box-shadow: 0 0 16px rgba(217, 70, 239, 0.55), inset 0 0 8px rgba(168, 85, 247, 0.22);
+}
+.frame-vip-gold {
+  border: 1.5px solid #f59e0b !important;
+  box-shadow: 0 0 16px rgba(245, 158, 11, 0.55), inset 0 0 8px rgba(253, 224, 71, 0.22);
+}
+.frame-vip-cyber {
+  border: 1.5px solid #06b6d4 !important;
+  box-shadow: 0 0 16px rgba(6, 182, 212, 0.55), inset 0 0 8px rgba(34, 197, 94, 0.22);
+}
+.frame-vip-emerald {
+  border: 1.5px solid #10b981 !important;
+  box-shadow: 0 0 16px rgba(16, 185, 129, 0.55), inset 0 0 8px rgba(52, 211, 153, 0.22);
+}
+.frame-vip-newyear {
+  border: 1.5px solid #38bdf8 !important;
+  box-shadow: 0 0 16px rgba(56, 189, 248, 0.6), inset 0 0 8px rgba(186, 230, 253, 0.25);
+}
 
 /* ============================================================================
    ЦВЕТА ТЕКСТА ИНТЕРФЕЙСА (10 УРОВНЕЙ + VIP)
@@ -755,5 +683,5 @@ body.text-lvl-8 { --text: #a5b4fc; }
 body.text-lvl-9 { --text: #fda4af; }
 body.text-lvl-10 { --text: #fef08a; }
 body.text-vip-gold { --text: #fde047; }
-body.text-vip-frost { --text: #7dd3fc; }
+body.text-vip-frost { --text: #bae6fd; }
 
