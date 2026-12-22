@@ -1400,4 +1400,1313 @@ function pickJokerWord(currentTopic) {
   const picked = list[Math.floor(Math.random() * list.length)];
   return picked ? picked.word : "Космос";
 }
+function startGame() {
+  if (!roomData || roomData.host !== myId) return;
+  const players = Object.values(roomData.players || {});
+  if (players.length < 3) return;
+  triggerHaptic("heavy");
+  playSfx("turn");
+
+  const settings = roomData.settings || {};
+  const topicKey = settings.topic || "games";
+  const topicList = DICT[topicKey] || DICT.games;
+
+  let customList = [];
+  if (settings.customWords && settings.customWords.trim()) {
+    customList = settings.customWords
+      .split(",")
+      .map(w => w.trim())
+      .filter(w => w.length > 0 && w.length <= 32)
+      .map(w => ({ word: w, hints: ["Своя игра от хоста", "Секретное слово", "Угадай по ассоциациям"] }));
+  }
+
+  const activePool = customList.length >= 4 ? customList : topicList;
+  const shuffled = [...activePool].sort(() => Math.random() - 0.5);
+  const candidates = shuffled.slice(0, 4);
+
+  const ids = players.map(p => p.id).sort(() => Math.random() - 0.5);
+  const larperCount = ids.length >= 9 ? 3 : (ids.length >= 6 ? 2 : 1);
+  const larperIds = ids.slice(0, larperCount);
+  const nonLarpers = ids.slice(larperCount);
+
+  const roles = {};
+  larperIds.forEach(lid => { roles[lid] = "larper"; });
+
+  let cursor = 0;
+  let leaderId = "";
+  const leaderEnabled = Boolean(settings.enableLeader);
+
+  if (leaderEnabled && nonLarpers.length > cursor) {
+    leaderId = nonLarpers[cursor++];
+    roles[leaderId] = "leader";
+  }
+
+  let jokerId = "";
+  let jokerWord = "";
+  if (settings.enableJoker && ids.length >= 4 && nonLarpers.length > cursor) {
+    jokerId = nonLarpers[cursor++];
+    roles[jokerId] = "joker";
+    jokerWord = pickJokerWord(topicKey);
+  }
+
+  let analystId = "";
+  if (settings.enableAnalyst && ids.length >= 4 && nonLarpers.length > cursor) {
+    analystId = nonLarpers[cursor++];
+    roles[analystId] = "analyst";
+  }
+
+  while (cursor < nonLarpers.length) {
+    roles[nonLarpers[cursor++]] = "civil";
+  }
+
+  const updatedPlayers = {};
+  players.forEach(p => {
+    updatedPlayers[p.id] = { ...p, alive: true, afkCount: 0 };
+  });
+
+  const roundNum = (roomData.roundNumber || 0) + 1;
+  const turnMs = getTurnDurationMs();
+
+  if (leaderEnabled && leaderId) {
+    db.ref("rooms/" + currentRoom).update({
+      status: "game",
+      roundNumber: roundNum,
+      phase: "word_choice",
+      leaderId: leaderId,
+      larperId: larperIds[0],
+      larperIds: larperIds,
+      jokerId: jokerId,
+      jokerWord: jokerWord,
+      analystId: analystId,
+      analystUsed: false,
+      analystTarget: "",
+      analystResult: "",
+      roles: roles,
+      wordCandidates: candidates,
+      word: "",
+      larperHint: "",
+      stage: 1,
+      order: ids,
+      turnIndex: 0,
+      phaseEnd: Date.now() + 20000,
+      turnStartedAt: Date.now(),
+      players: updatedPlayers,
+      associations: null,
+      chat: null,
+      ghostChat: null,
+      votes: null,
+      eliminatedId: null,
+      winner: null,
+      winReason: null,
+      lastTallyResult: null,
+      xpAwardedRound: 0,
+      lastActivity: Date.now()
+    });
+  } else {
+    const chosen = candidates[0] || { word: "Космос", hints: ["Вселенная", "Звёзды", "Орбита"] };
+    const hint = (chosen.hints && chosen.hints.length)
+      ? chosen.hints[Math.floor(Math.random() * chosen.hints.length)]
+      : "Общая тема";
+
+    db.ref("rooms/" + currentRoom).update({
+      status: "game",
+      roundNumber: roundNum,
+      phase: "turns",
+      leaderId: "",
+      larperId: larperIds[0],
+      larperIds: larperIds,
+      jokerId: jokerId,
+      jokerWord: jokerWord,
+      analystId: analystId,
+      analystUsed: false,
+      analystTarget: "",
+      analystResult: "",
+      roles: roles,
+      wordCandidates: null,
+      word: chosen.word,
+      larperHint: hint,
+      stage: 1,
+      order: ids,
+      turnIndex: 0,
+      phaseEnd: Date.now() + turnMs,
+      turnStartedAt: Date.now(),
+      players: updatedPlayers,
+      associations: null,
+      chat: null,
+      ghostChat: null,
+      votes: null,
+      eliminatedId: null,
+      winner: null,
+      winReason: null,
+      lastTallyResult: null,
+      xpAwardedRound: 0,
+      lastActivity: Date.now()
+    });
+  }
+}
+
+function chooseSecretWord(idx) {
+  if (!roomData || roomData.phase !== "word_choice" || roomData.leaderId !== myId) return;
+  const cands = roomData.wordCandidates || [];
+  const chosen = cands[idx] || cands[0];
+  if (!chosen) return;
+
+  triggerHaptic("success");
+  playSfx("click");
+  const hint = (chosen.hints && chosen.hints.length)
+    ? chosen.hints[Math.floor(Math.random() * chosen.hints.length)]
+    : "Общая тема";
+
+  db.ref("rooms/" + currentRoom).update({
+    word: chosen.word,
+    larperHint: hint,
+    phase: "turns",
+    phaseEnd: Date.now() + getTurnDurationMs(),
+    turnStartedAt: Date.now(),
+    lastActivity: Date.now()
+  });
+}
+
+function useAnalystDossier(targetId) {
+  if (!roomData || roomData.phase !== "vote") return;
+  if (getPlayerRole(roomData, myId) !== "analyst") return;
+  if (roomData.analystUsed) return;
+  const me = roomData.players && roomData.players[myId];
+  if (!me || !me.alive) return;
+  if (!targetId || targetId === myId) return;
+
+  const targetPlayer = roomData.players[targetId];
+  if (!targetPlayer || !targetPlayer.alive) return;
+
+  triggerHaptic("medium");
+  playSfx("turn");
+  const targetIsCivilTeam = isPlayerCivilTeam(roomData, targetId);
+  const sideLabel = targetIsCivilTeam
+    ? "🛡️ Команда Мирных"
+    : "⚠️ Чужой (Не из команды Мирных)";
+  const dossierText = "Досье на «" + targetPlayer.name + "»: " + sideLabel;
+
+  db.ref("rooms/" + currentRoom).update({
+    analystUsed: true,
+    analystTarget: targetId,
+    analystResult: dossierText,
+    lastActivity: Date.now()
+  });
+}
+
+function renderState() {
+  if (!roomData) return;
+
+  if (roomData.status === "lobby") {
+    showScreen("screen-lobby");
+    if (timerInterval) clearInterval(timerInterval);
+
+    document.getElementById("lobby-code").textContent = roomData.code;
+    const settings = roomData.settings || {};
+    const isHost = (roomData.host === myId);
+    const maxP = settings.maxPlayers || 10;
+    const isVipRoom = Boolean(settings.vipRoom);
+
+    const visBadge = document.getElementById("lobby-vis-badge");
+    if (visBadge) {
+      if (isVipRoom) {
+        visBadge.textContent = settings.isPublic ? "👑 VIP Открытая" : "👑 VIP Приватная";
+        visBadge.className = "badge badge-score";
+      } else {
+        visBadge.textContent = settings.isPublic ? "🌐 Открытая" : "🔒 Приватная";
+        visBadge.className = "badge";
+      }
+    }
+
+    const chatLimitBadge = document.getElementById("lobby-chat-limit-badge");
+    if (chatLimitBadge) {
+      chatLimitBadge.textContent = isVipRoom ? "👑 VIP • до 30 сообщ." : "до 15 сообщ.";
+    }
+
+    const playersList = document.getElementById("lobby-players");
+    playersList.innerHTML = "";
+    const players = Object.values(roomData.players || {});
+    const scores = roomData.scores || {};
+    document.getElementById("player-count").textContent = players.length;
+    document.getElementById("player-max").textContent = maxP;
+
+    const iAmAdmin = checkIsAdmin();
+
+    players.forEach(p => {
+      const div = document.createElement("div");
+      div.className = "player-item " + (p.nickFrame || "");
+
+      const left = document.createElement("div");
+      left.style.cssText = "display:flex; align-items:center; gap:6px; flex-wrap:wrap;";
+      const nameSpan = document.createElement("span");
+      nameSpan.className = p.nickColor || "";
+      const bPrefix = p.nickBadge ? (p.nickBadge + " ") : (p.vip ? "👑 " : "");
+      nameSpan.textContent = bPrefix + p.name + (p.id === myId ? " (Ты)" : "");
+      left.appendChild(nameSpan);
+
+      if (p.isAdmin || isIdAdmin(p.id)) {
+        const devTag = document.createElement("span");
+        devTag.className = "badge badge-dev";
+        devTag.textContent = "🛠️ Разработчик";
+        left.appendChild(devTag);
+      }
+
+      if (iAmAdmin && p.id !== myId) {
+        const idTag = document.createElement("span");
+        idTag.style.cssText = "font-size:10px; font-family:monospace; color:var(--hint); cursor:pointer;";
+        idTag.textContent = "[" + p.id + "]";
+        idTag.onclick = () => {
+          fallbackCopy(p.id);
+          idTag.textContent = "[✅ Скопирован]";
+          setTimeout(() => { idTag.textContent = "[" + p.id + "]"; }, 1200);
+        };
+        left.appendChild(idTag);
+      }
+
+      const right = document.createElement("div");
+      right.style.cssText = "display:flex; align-items:center; gap:5px;";
+
+      const pts = scores[p.id] || 0;
+      if (pts > 0) {
+        const scBadge = document.createElement("span");
+        scBadge.className = "badge badge-score";
+        scBadge.textContent = "🏆 " + pts;
+        right.appendChild(scBadge);
+      }
+
+      if (p.id === roomData.host) {
+        const hBadge = document.createElement("span");
+        hBadge.className = "badge";
+        hBadge.textContent = "Хост";
+        right.appendChild(hBadge);
+      } else if (isHost) {
+        const crownBtn = document.createElement("button");
+        crownBtn.className = "btn-crown";
+        crownBtn.textContent = "👑";
+        crownBtn.onclick = () => transferHost(p.id);
+        right.appendChild(crownBtn);
+
+        const kickBtn = document.createElement("button");
+        kickBtn.className = "btn-kick";
+        kickBtn.textContent = "✕";
+        kickBtn.onclick = () => kickFromLobby(p.id);
+        right.appendChild(kickBtn);
+      }
+
+      div.appendChild(left);
+      div.appendChild(right);
+      playersList.appendChild(div);
+    });
+
+    const lChatBox = document.getElementById("lobby-chat-box");
+    lChatBox.innerHTML = "";
+    const lMsgs = roomData.lobbyChat ? Object.values(roomData.lobbyChat) : [];
+    lMsgs.forEach(m => {
+      const line = document.createElement("div");
+      line.className = "chat-line" + (m.vip ? " vip-msg" : "");
+      const b = document.createElement("b");
+      b.className = m.color || "";
+      b.textContent = (m.isAdmin ? "🛠️ " : (m.vip ? "👑 " : "")) + m.name + ": ";
+      line.appendChild(b);
+      line.appendChild(document.createTextNode(m.text));
+      lChatBox.appendChild(line);
+    });
+    lChatBox.scrollTop = lChatBox.scrollHeight;
+
+    document.querySelectorAll("#set-topic .pill").forEach(el => {
+      el.classList.toggle("selected", el.dataset.val === (settings.topic || "games"));
+    });
+    document.querySelectorAll("#set-rounds .pill").forEach(el => {
+      el.classList.toggle("selected", Number(el.dataset.val) === Number(settings.rounds || 1));
+    });
+    document.querySelectorAll("#set-turntime .pill").forEach(el => {
+      el.classList.toggle("selected", Number(el.dataset.val) === Number(settings.turnTime || 45));
+    });
+
+    if (!document.getElementById("modal-adv-settings").classList.contains("hidden")) {
+      syncAdvSettingsUI();
+    }
+
+    const startBtn = document.getElementById("btn-start");
+    if (!isHost) {
+      startBtn.disabled = true;
+      startBtn.textContent = "Ждём запуска от хоста...";
+    } else if (players.length < 3) {
+      startBtn.disabled = true;
+      startBtn.textContent = "Нужно минимум 3 игрока (" + players.length + "/3)";
+    } else {
+      startBtn.disabled = false;
+      startBtn.textContent = "🚀 Начать игру (" + players.length + " чел.)";
+    }
+    return;
+  }
+
+  showScreen("screen-game");
+  const me = (roomData.players && roomData.players[myId]) || { alive: true };
+  const amIAlive = Boolean(me.alive);
+  const myRole = getPlayerRole(roomData, myId);
+  const larpers = getLarpersList(roomData);
+  const alivePlayers = Object.values(roomData.players || {}).filter(p => p.alive);
+  const totalPlayersCount = Object.keys(roomData.players || {}).length;
+
+  const currentRoleAnimKey = (roomData.roundNumber || 1) + "_" + myRole;
+  if (lastAnimatedRoleKey !== currentRoleAnimKey) {
+    lastAnimatedRoleKey = currentRoleAnimKey;
+    const rc = document.getElementById("role-card");
+    if (rc) {
+      rc.classList.remove("role-flip-anim");
+      void rc.offsetWidth;
+      rc.classList.add("role-flip-anim");
+    }
+  }
+
+  const activeRolesList = [];
+  let aliveLarpersCount = 0;
+  let aliveCivilsCount = 0;
+  let aliveJokersCount = 0;
+  alivePlayers.forEach(p => {
+    const r = getPlayerRole(roomData, p.id);
+    if (r === "larper") aliveLarpersCount++;
+    else if (r === "joker") aliveJokersCount++;
+    else aliveCivilsCount++;
+  });
+  if (aliveCivilsCount > 0) activeRolesList.push("🛡️ Мирные (" + aliveCivilsCount + ")");
+  if (aliveLarpersCount > 0) activeRolesList.push("🎭 Ларперы (" + aliveLarpersCount + ")");
+  if (aliveJokersCount > 0) activeRolesList.push("🃏 Джокер (" + aliveJokersCount + ")");
+  document.getElementById("roster-roles-text").textContent = "В игре: " + (activeRolesList.join(", ") || "—");
+  document.getElementById("roster-alive-text").textContent = "В строю: " + alivePlayers.length + "/" + totalPlayersCount;
+
+  const deadBanner = document.getElementById("dead-banner");
+  const ghostCard = document.getElementById("area-ghost-chat");
+  if (!amIAlive && roomData.phase !== "end") {
+    deadBanner.classList.remove("hidden");
+    ghostCard.classList.remove("hidden");
+    const gBox = document.getElementById("ghost-chat-box");
+    gBox.innerHTML = "";
+    const gMsgs = roomData.ghostChat ? Object.values(roomData.ghostChat) : [];
+    gMsgs.forEach(m => {
+      const line = document.createElement("div");
+      line.className = "ghost-line";
+      const b = document.createElement("b");
+      b.style.color = "#c4b5fd";
+      b.textContent = "👻 " + m.name + ": ";
+      line.appendChild(b);
+      line.appendChild(document.createTextNode(m.text));
+      gBox.appendChild(line);
+    });
+    gBox.scrollTop = gBox.scrollHeight;
+  } else {
+    deadBanner.classList.add("hidden");
+    ghostCard.classList.add("hidden");
+  }
+
+  const announce = document.getElementById("announce-banner");
+  if (roomData.lastTallyResult && (roomData.phase === "turns" || roomData.phase === "vote")) {
+    announce.textContent = roomData.lastTallyResult;
+    announce.classList.remove("hidden");
+  } else {
+    announce.classList.add("hidden");
+  }
+
+  const roleCard = document.getElementById("role-card");
+  const roleBadge = document.getElementById("role-badge");
+  const secretWord = document.getElementById("secret-word");
+  const roleMemo = document.getElementById("role-memo");
+  const alliesBox = document.getElementById("larper-allies-box");
+  const dossierBox = document.getElementById("analyst-dossier-box");
+
+  roleCard.className = "role-box";
+  roleBadge.className = "badge";
+  alliesBox.classList.add("hidden");
+  dossierBox.classList.add("hidden");
+
+  const displayWord = roomData.word ? roomData.word : "⏳ Выбирается ведущим...";
+
+  if (myRole === "larper") {
+    roleCard.classList.add("role-larper");
+    roleBadge.classList.add("badge-larper");
+    roleBadge.textContent = ROLE_LABELS.larper;
+    secretWord.textContent = "❓ Слово скрыто";
+
+    if (larpers.length === 1) {
+      const hintTxt = roomData.larperHint ? roomData.larperHint : "⏳ Ожидаем выбор слова...";
+      roleMemo.textContent = "💡 Подсказка одиночки: «" + hintTxt + "». Угадай суть по словам других и не спались!";
+    } else {
+      const allyNames = larpers
+        .filter(id => id !== myId)
+        .map(id => (roomData.players[id] ? roomData.players[id].name : "Игрок"));
+      alliesBox.textContent = "🤝 Напарник(и)-Ларперы: " + allyNames.join(", ");
+      alliesBox.classList.remove("hidden");
+      roleMemo.textContent = "Вас несколько Ларперов! Поддерживайте друг друга на голосовании и сливайте мирных.";
+    }
+  } else if (myRole === "leader") {
+    roleCard.classList.add("role-leader");
+    roleBadge.classList.add("badge-leader");
+    roleBadge.textContent = ROLE_LABELS.leader;
+    secretWord.textContent = "🔑 " + displayWord;
+    roleMemo.textContent = "Ты Ведущий из команды Мирных! Назови яркую ассоциацию и помоги вычислить Ларперов.";
+  } else if (myRole === "joker") {
+    roleCard.classList.add("role-joker");
+    roleBadge.classList.add("badge-joker");
+    roleBadge.textContent = ROLE_LABELS.joker;
+    secretWord.textContent = "🎭 " + (roomData.jokerWord || "Космос");
+    roleMemo.textContent = "Ты Джокер (3-я сторона)! Твоя цель — чтобы тебя выгнали на голосовании. Веди себя подозрительно!";
+  } else if (myRole === "analyst") {
+    roleCard.classList.add("role-analyst");
+    roleBadge.classList.add("badge-analyst");
+    roleBadge.textContent = ROLE_LABELS.analyst;
+    secretWord.textContent = "🔑 " + displayWord;
+    roleMemo.textContent = "Ты Аналитик из команды Мирных! 1 раз за матч во время голосования можешь проверить сторону игрока.";
+    if (roomData.analystResult) {
+      dossierBox.textContent = "🕵️ " + roomData.analystResult;
+      dossierBox.classList.remove("hidden");
+    }
+  } else {
+    roleCard.classList.add("role-civil");
+    roleBadge.classList.add("badge-civil");
+    roleBadge.textContent = ROLE_LABELS.civil;
+    secretWord.textContent = "🔑 " + displayWord;
+    roleMemo.textContent = "Ты в команде Мирных! Напиши ассоциацию так, чтобы свои поняли, а Ларперы не догадались.";
+  }
+
+  const areaWordChoice = document.getElementById("area-word-choice");
+  const areaTurns = document.getElementById("area-turns");
+  const areaVote = document.getElementById("area-vote");
+  const areaTally = document.getElementById("area-tally");
+  const areaEnd = document.getElementById("area-end");
+  const feedCard = document.getElementById("feed-card");
+
+  areaWordChoice.classList.add("hidden");
+  areaTurns.classList.add("hidden");
+  areaVote.classList.add("hidden");
+  areaTally.classList.add("hidden");
+  areaEnd.classList.add("hidden");
+  feedCard.classList.remove("hidden");
+
+  if (roomData.phase === "word_choice") {
+    document.getElementById("phase-title").textContent = "Выбор слова";
+    areaWordChoice.classList.remove("hidden");
+    feedCard.classList.add("hidden");
+
+    const grid = document.getElementById("word-choice-grid");
+    grid.innerHTML = "";
+    const leaderName = (roomData.players[roomData.leaderId] && roomData.players[roomData.leaderId].name) || "Ведущий";
+
+    if (roomData.leaderId === myId) {
+      document.getElementById("word-choice-title").textContent = "🎯 Твой выбор слова!";
+      document.getElementById("word-choice-sub").textContent = "Нажми на одно из 4 слов — оно станет тайным словом раунда:";
+      (roomData.wordCandidates || []).forEach((item, idx) => {
+        const btn = document.createElement("button");
+        btn.className = "choice-btn";
+        btn.textContent = item.word;
+        btn.onclick = () => chooseSecretWord(idx);
+        grid.appendChild(btn);
+      });
+    } else {
+      document.getElementById("word-choice-title").textContent = "⏳ Ведущий выбирает слово";
+      document.getElementById("word-choice-sub").textContent = leaderName + " выбирает секретное слово из 4 вариантов...";
+    }
+  } else if (roomData.phase === "turns") {
+    const maxRounds = (roomData.settings && roomData.settings.rounds) || 1;
+    document.getElementById("phase-title").textContent = "Этап " + (roomData.stage || 1) + " • Круг " + (roomData.round || 1) + "/" + maxRounds;
+    areaTurns.classList.remove("hidden");
+
+    const order = roomData.order || [];
+    const activeId = order[roomData.turnIndex || 0];
+    const activePlayer = roomData.players[activeId];
+    document.getElementById("turn-player-name").textContent = activePlayer ? activePlayer.name : "...";
+
+    const myInputDiv = document.getElementById("my-turn-input");
+    const waitDiv = document.getElementById("wait-turn-text");
+    const turnKey = (roomData.stage || 1) + "_" + (roomData.round || 1) + "_" + (roomData.turnIndex || 0) + "_" + activeId;
+
+    if (activeId === myId && amIAlive) {
+      myInputDiv.classList.remove("hidden");
+      waitDiv.classList.add("hidden");
+      if (lastNotifiedTurnKey !== turnKey) {
+        lastNotifiedTurnKey = turnKey;
+        triggerHaptic("success");
+        playSfx("turn");
+      }
+    } else {
+      myInputDiv.classList.add("hidden");
+      waitDiv.classList.remove("hidden");
+      waitDiv.textContent = amIAlive
+        ? "Ждём ассоциацию от " + (activePlayer ? activePlayer.name : "игрока") + "..."
+        : "Ты выбыл. Ждём ассоциации живых игроков...";
+    }
+  } else if (roomData.phase === "vote") {
+    document.getElementById("phase-title").textContent = "Обсуждение и суд";
+    areaVote.classList.remove("hidden");
+
+    const chatBox = document.getElementById("chat-box");
+    chatBox.innerHTML = "";
+    const msgs = roomData.chat ? Object.values(roomData.chat) : [];
+    msgs.forEach(m => {
+      const line = document.createElement("div");
+      line.className = "chat-line";
+      const b = document.createElement("b");
+      b.textContent = m.name + ": ";
+      line.appendChild(b);
+      line.appendChild(document.createTextNode(m.text));
+      chatBox.appendChild(line);
+    });
+    chatBox.scrollTop = chatBox.scrollHeight;
+
+    document.getElementById("alive-chat-input-row").classList.toggle("hidden", !amIAlive);
+    document.getElementById("quick-chat-row").classList.toggle("hidden", !amIAlive);
+    document.getElementById("vote-section").classList.toggle("hidden", !amIAlive);
+
+    if (amIAlive) {
+      const voteList = document.getElementById("vote-list");
+      voteList.innerHTML = "";
+      const votes = roomData.votes || {};
+      const myVote = votes[myId];
+      const canUseDossier = (myRole === "analyst" && !roomData.analystUsed);
+
+      alivePlayers.forEach(p => {
+        if (p.id === myId) return;
+        const count = Object.values(votes).filter(v => v === p.id).length;
+
+        const rowWrap = document.createElement("div");
+        rowWrap.style.marginBottom = "6px";
+
+        const btn = document.createElement("button");
+        btn.className = "vote-btn " + (myVote === p.id ? "btn-danger" : "btn-sec");
+        const leftSpan = document.createElement("span");
+        leftSpan.textContent = (myVote === p.id ? "🎯 " : "") + p.name;
+        const rightSpan = document.createElement("span");
+        rightSpan.className = "badge";
+        rightSpan.textContent = "Голосов: " + count;
+        btn.appendChild(leftSpan);
+        btn.appendChild(rightSpan);
+        btn.onclick = () => castVote(p.id);
+        rowWrap.appendChild(btn);
+
+        if (canUseDossier) {
+          const dosBtn = document.createElement("button");
+          dosBtn.className = "btn-dossier";
+          dosBtn.textContent = "🕵️ Проверить сторону (" + p.name + ")";
+          dosBtn.onclick = () => useAnalystDossier(p.id);
+          rowWrap.appendChild(dosBtn);
+        }
+
+        voteList.appendChild(rowWrap);
+      });
+
+      const skipCount = Object.values(votes).filter(v => v === "skip").length;
+      const skipBtn = document.createElement("button");
+      skipBtn.className = "vote-btn " + (myVote === "skip" ? "" : "btn-sec");
+      skipBtn.style.marginTop = "6px";
+      const sLeft = document.createElement("span");
+      sLeft.textContent = (myVote === "skip" ? "✅ " : "") + "⏭️ Пропустить голосование";
+      const sRight = document.createElement("span");
+      sRight.className = "badge";
+      sRight.textContent = "Голосов: " + skipCount;
+      skipBtn.appendChild(sLeft);
+      skipBtn.appendChild(sRight);
+      skipBtn.onclick = () => castVote("skip");
+      voteList.appendChild(skipBtn);
+    }
+  } else if (roomData.phase === "tally") {
+    document.getElementById("phase-title").textContent = "Подсчёт голосов";
+    areaTally.classList.remove("hidden");
+
+    const tallyList = document.getElementById("tally-list");
+    tallyList.innerHTML = "";
+    const votes = roomData.votes || {};
+
+    alivePlayers.forEach(p => {
+      const cnt = Object.values(votes).filter(v => v === p.id).length;
+      if (cnt > 0) {
+        const row = document.createElement("div");
+        row.className = "player-item";
+        const nm = document.createElement("span");
+        nm.textContent = p.name;
+        const bg = document.createElement("span");
+        bg.className = "badge";
+        bg.textContent = cnt + " гол.";
+        row.appendChild(nm);
+        row.appendChild(bg);
+        tallyList.appendChild(row);
+      }
+    });
+
+    const skipCnt = Object.values(votes).filter(v => v === "skip").length;
+    if (skipCnt > 0) {
+      const row = document.createElement("div");
+      row.className = "player-item";
+      row.innerHTML = "<span>⏭️ Пропуск голосования</span><span class='badge'>" + skipCnt + " гол.</span>";
+      tallyList.appendChild(row);
+    }
+
+    const verdictBox = document.getElementById("tally-verdict");
+    verdictBox.textContent = roomData.lastTallyResult || "Подводим итог...";
+    const timeLeft = Math.max(0, (roomData.phaseEnd || 0) - Date.now());
+    if (timeLeft <= 2800) {
+      verdictBox.classList.remove("tally-step-hidden");
+      verdictBox.classList.add("tally-step-visible");
+    } else {
+      verdictBox.classList.add("tally-step-hidden");
+      verdictBox.classList.remove("tally-step-visible");
+    }
+  } else if (roomData.phase === "end") {
+    document.getElementById("phase-title").textContent = "Финал матча";
+    areaEnd.classList.remove("hidden");
+
+    const endTitle = document.getElementById("end-title");
+    if (roomData.winner === "joker") {
+      endTitle.textContent = "🃏 Соло-победа Джокера!";
+    } else if (roomData.winner === "civil") {
+      endTitle.textContent = "🎉 Победа Мирных!";
+    } else {
+      endTitle.textContent = "🎭 Победа Ларперов!";
+    }
+
+    const larperNames = larpers
+      .map(id => (roomData.players[id] ? roomData.players[id].name : "Игрок"))
+      .join(", ");
+    const reason = roomData.winReason ? (roomData.winReason + "\n") : "";
+    const jokerInfo = roomData.jokerId && roomData.players[roomData.jokerId]
+      ? (" • Джокер: " + roomData.players[roomData.jokerId].name + " («" + (roomData.jokerWord || "") + "»)")
+      : "";
+    document.getElementById("end-desc").textContent =
+      reason + "Ларперы: " + (larperNames || "—") + jokerInfo + " • Слово: «" + (roomData.word || "—") + "»";
+
+    const titlesByPlayer = computeMatchTitles(roomData);
+    awardMatchXpOnce(roomData, titlesByPlayer);
+
+    const sbList = document.getElementById("scoreboard-list");
+    sbList.innerHTML = "";
+    const scores = roomData.scores || {};
+    const sortedPlayers = Object.values(roomData.players || {}).sort((a, b) => (scores[b.id] || 0) - (scores[a.id] || 0));
+
+    sortedPlayers.forEach((p, idx) => {
+      const pRole = getPlayerRole(roomData, p.id);
+      const row = document.createElement("div");
+      row.className = "player-item " + (p.nickFrame || "");
+      row.style.cssText = "flex-direction:column; align-items:stretch; gap:4px;";
+
+      const topRow = document.createElement("div");
+      topRow.className = "flex-between";
+
+      const left = document.createElement("span");
+      left.className = p.nickColor || "";
+      const medal = idx === 0 ? "🥇 " : (idx === 1 ? "🥈 " : (idx === 2 ? "🥉 " : ""));
+      left.textContent = medal + p.name + (p.id === myId ? " (Ты)" : "");
+
+      const rightWrap = document.createElement("div");
+      rightWrap.style.cssText = "display:flex; gap:5px; align-items:center;";
+
+      const rTag = document.createElement("span");
+      rTag.className = "badge badge-" + pRole;
+      rTag.textContent = ROLE_LABELS[pRole] || "Игрок";
+
+      const pts = scores[p.id] || 0;
+      const ptsBadge = document.createElement("span");
+      ptsBadge.className = "badge badge-score";
+      ptsBadge.textContent = pts + " очк.";
+
+      rightWrap.appendChild(rTag);
+      rightWrap.appendChild(ptsBadge);
+      topRow.appendChild(left);
+      topRow.appendChild(rightWrap);
+      row.appendChild(topRow);
+
+      const pTitles = titlesByPlayer[p.id] || [];
+      if (pTitles.length > 0) {
+        const titlesRow = document.createElement("div");
+        pTitles.forEach(t => {
+          const pill = document.createElement("span");
+          pill.className = "title-pill";
+          pill.textContent = t;
+          titlesRow.appendChild(pill);
+        });
+        row.appendChild(titlesRow);
+      }
+
+      sbList.appendChild(row);
+    });
+
+    const isHost = (roomData.host === myId);
+    document.getElementById("btn-restart").classList.toggle("hidden", !isHost);
+    document.getElementById("wait-host-restart").classList.toggle("hidden", isHost);
+  }
+
+  // ЛЕНТА АССОЦИАЦИЙ (НОВЫЕ СВЕРХУ ВНИЗ, ТОЛЬКО 2 ПОСЛЕДНИХ КРУГА)
+  const feed = document.getElementById("assoc-feed");
+  feed.innerHTML = "";
+  const allAssocs = roomData.associations ? Object.values(roomData.associations) : [];
+  const groupsOrder = [];
+  allAssocs.forEach(a => {
+    const gk = (a.stage || 1) + "_" + (a.round || 1);
+    if (!groupsOrder.includes(gk)) groupsOrder.push(gk);
+  });
+  const allowedGroups = new Set(groupsOrder.slice(-2));
+  const visibleAssocs = allAssocs.filter(a => allowedGroups.has((a.stage || 1) + "_" + (a.round || 1))).reverse();
+
+  if (visibleAssocs.length === 0) {
+    const empty = document.createElement("div");
+    empty.className = "sub";
+    empty.textContent = "Пока пусто";
+    feed.appendChild(empty);
+  } else {
+    const reactionList = [...BASE_REACTIONS];
+    if (isUserVip()) {
+      const customVipEmoji = userProfile.vipEmoji || "🔥";
+      if (!reactionList.includes(customVipEmoji)) reactionList.push(customVipEmoji);
+    }
+
+    visibleAssocs.forEach(item => {
+      const box = document.createElement("div");
+      box.className = "feed-msg";
+
+      const head = document.createElement("div");
+      head.className = "feed-head";
+      const nameSpan = document.createElement("span");
+      nameSpan.textContent = item.name;
+      const roundSpan = document.createElement("span");
+      roundSpan.textContent = "Этап " + (item.stage || 1) + " • Круг " + (item.round || 1);
+      head.appendChild(nameSpan);
+      head.appendChild(roundSpan);
+
+      const body = document.createElement("div");
+      body.className = "feed-text" + (item.skipped ? " feed-skipped" : "");
+      body.textContent = item.text;
+
+      box.appendChild(head);
+      box.appendChild(body);
+
+      if (!item.skipped) {
+        const reactsDiv = document.createElement("div");
+        reactsDiv.className = "reactions";
+        const rMap = item.reactions || {};
+
+        reactionList.forEach(emoji => {
+          const usersObj = rMap[emoji] || {};
+          const count = Object.keys(usersObj).length;
+          const active = Boolean(usersObj[myId]);
+          const isVipEmoji = !BASE_REACTIONS.includes(emoji);
+
+          const rBtn = document.createElement("button");
+          rBtn.className = "react-btn" + (active ? " active" : "") + (isVipEmoji ? " vip-react" : "");
+          rBtn.textContent = emoji + (count > 0 ? " " + count : "");
+          rBtn.onclick = () => toggleReaction(item.id, emoji, active);
+          reactsDiv.appendChild(rBtn);
+        });
+        box.appendChild(reactsDiv);
+      }
+
+      feed.appendChild(box);
+    });
+  }
+
+  startTimerLoop();
+}
+
+function awardMatchXpOnce(data, titlesByPlayer) {
+  const rNum = data.roundNumber || 1;
+  const storageKey = "larper_xp_done_" + currentRoom + "_" + rNum;
+  if (localStorage.getItem(storageKey) === "1") return;
+  localStorage.setItem(storageKey, "1");
+
+  const myRole = getPlayerRole(data, myId);
+  let earned = 5;
+  if (data.winner === "joker" && myRole === "joker") earned += 20;
+  else if (data.winner === "civil" && isPlayerCivilTeam(data, myId)) earned += 10;
+  else if (data.winner === "larper" && myRole === "larper") earned += 10;
+
+  const myTitles = titlesByPlayer[myId] || [];
+  earned += myTitles.length * 5;
+
+  const newXp = (Number(userProfile.xp) || 0) + earned;
+  db.ref("users/" + myId + "/xp").set(newXp);
+  playSfx("win");
+}
+
+function computeMatchTitles(data) {
+  const titles = {};
+  const players = Object.values(data.players || {});
+  players.forEach(p => { titles[p.id] = []; });
+
+  const assocs = data.associations ? Object.values(data.associations) : [];
+  let maxReacts = 0;
+  let starPlayerId = "";
+  let fastestMs = Infinity;
+  let sniperId = "";
+
+  assocs.forEach(a => {
+    if (a.skipped) return;
+    let totalR = 0;
+    if (a.reactions) {
+      Object.values(a.reactions).forEach(uMap => {
+        totalR += Object.keys(uMap || {}).length;
+      });
+    }
+    if (totalR > maxReacts) {
+      maxReacts = totalR;
+      starPlayerId = a.playerId;
+    }
+    if (typeof a.durationMs === "number" && a.durationMs > 0 && a.durationMs < fastestMs) {
+      fastestMs = a.durationMs;
+      sniperId = a.playerId;
+    }
+  });
+
+  if (starPlayerId && maxReacts > 0 && titles[starPlayerId]) {
+    titles[starPlayerId].push("🔥 Звезда эфира");
+  }
+  if (sniperId && fastestMs < 15000 && titles[sniperId]) {
+    titles[sniperId].push("⚡ Снайпер мысли");
+  }
+
+  const votes = data.votes || {};
+  const larpers = getLarpersList(data);
+  if (data.winner === "civil") {
+    Object.entries(votes).forEach(([voterId, targetId]) => {
+      if (larpers.includes(targetId) && isPlayerCivilTeam(data, voterId) && titles[voterId]) {
+        titles[voterId].push("🕵️ Детектив");
+      }
+    });
+  }
+
+  if (data.winner === "larper") {
+    larpers.forEach(lid => {
+      const votesAgainst = Object.values(votes).filter(v => v === lid).length;
+      if (votesAgainst === 0 && titles[lid]) {
+        titles[lid].push("👻 Призрак");
+      }
+    });
+  }
+
+  return titles;
+}
+
+function startTimerLoop() {
+  if (timerInterval) clearInterval(timerInterval);
+  timerInterval = setInterval(() => {
+    if (!roomData || !roomData.phaseEnd) return;
+    const left = Math.max(0, Math.ceil((roomData.phaseEnd - Date.now()) / 1000));
+    const min = String(Math.floor(left / 60)).padStart(2, "0");
+    const sec = String(left % 60).padStart(2, "0");
+    document.getElementById("timer-display").textContent = min + ":" + sec;
+
+    if (left > 0 && left <= 5 && (roomData.phase === "turns" || roomData.phase === "vote")) {
+      playSfx("tick");
+    }
+
+    if (roomData.phase === "tally") {
+      const verdictBox = document.getElementById("tally-verdict");
+      if (verdictBox && left <= 3) {
+        verdictBox.classList.remove("tally-step-hidden");
+        verdictBox.classList.add("tally-step-visible");
+      }
+    }
+
+    if (left === 0 && roomData.host === myId) {
+      handleTimeout();
+    }
+  }, 500);
+}
+
+function handleTimeout() {
+  if (!roomData) return;
+  const phaseKey = roomData.phase + "_" + (roomData.stage || 1) + "_" + (roomData.round || 1) + "_" + (roomData.turnIndex || 0) + "_" + (roomData.phaseEnd || 0);
+  if (turnHandledKey === phaseKey) return;
+  turnHandledKey = phaseKey;
+
+  if (roomData.phase === "word_choice") {
+    const cands = roomData.wordCandidates || [];
+    const chosen = cands[0] || { word: "Космос", hints: ["Вселенная", "Звёзды", "Орбита"] };
+    const hint = (chosen.hints && chosen.hints.length)
+      ? chosen.hints[Math.floor(Math.random() * chosen.hints.length)]
+      : "Общая тема";
+    db.ref("rooms/" + currentRoom).update({
+      word: chosen.word,
+      larperHint: hint,
+      phase: "turns",
+      phaseEnd: Date.now() + getTurnDurationMs(),
+      turnStartedAt: Date.now(),
+      lastActivity: Date.now()
+    });
+  } else if (roomData.phase === "turns") {
+    const order = roomData.order || [];
+    const activeId = order[roomData.turnIndex || 0];
+    if (!activeId) return;
+    advanceTurn(activeId, "⏳ Не успел ответить", true);
+  } else if (roomData.phase === "vote") {
+    startTallyPhase();
+  } else if (roomData.phase === "tally") {
+    applyTallyDecision();
+  }
+}
+
+function submitAssoc() {
+  const inp = document.getElementById("input-assoc");
+  const text = inp.value.trim();
+  if (!text) return;
+
+  const order = roomData.order || [];
+  const activeId = order[roomData.turnIndex || 0];
+  if (activeId !== myId) return;
+
+  const secret = normalizeWord(roomData.word);
+  const entered = normalizeWord(text);
+  if (isPlayerCivilTeam(roomData, myId) && secret && (entered === secret || (secret.length >= 4 && entered.includes(secret)))) {
+    triggerHaptic("error");
+    playSfx("err");
+    alert("Нельзя писать само загаданное слово! Назови ассоциацию.");
+    return;
+  }
+
+  const assocValues = roomData.associations ? Object.values(roomData.associations) : [];
+  const isDuplicate = assocValues.some(a => !a.skipped && normalizeWord(a.text) === entered);
+  if (isDuplicate) {
+    triggerHaptic("error");
+    playSfx("err");
+    alert("Такая ассоциация уже была! Придумай другую.");
+    return;
+  }
+
+  triggerHaptic("light");
+  playSfx("click");
+  inp.value = "";
+  advanceTurn(myId, text, false);
+}
+
+function advanceTurn(playerId, text, isSkipped) {
+  const player = roomData.players[playerId];
+  const assocId = "a_" + Date.now() + "_" + Math.random().toString(36).substr(2, 4);
+  const currentStage = roomData.stage || 1;
+  const currentRound = roomData.round || 1;
+  const maxRounds = (roomData.settings && roomData.settings.rounds) || 1;
+  const durationMs = roomData.turnStartedAt ? Math.max(500, Date.now() - roomData.turnStartedAt) : 25000;
+
+  const updates = {};
+  updates["associations/" + assocId] = {
+    id: assocId,
+    playerId: playerId,
+    name: player ? player.name : "Игрок",
+    text: text,
+    skipped: isSkipped,
+    stage: currentStage,
+    round: currentRound,
+    durationMs: durationMs
+  };
+  updates["lastActivity"] = Date.now();
+
+  let newAfk = player ? (player.afkCount || 0) : 0;
+  let becameDead = false;
+  if (isSkipped) {
+    newAfk += 1;
+    updates["players/" + playerId + "/afkCount"] = newAfk;
+    if (newAfk >= 2) {
+      updates["players/" + playerId + "/alive"] = false;
+      becameDead = true;
+    }
+  } else {
+    updates["players/" + playerId + "/afkCount"] = 0;
+  }
+
+  const aliveAfter = Object.values(roomData.players || {}).filter(p => {
+    if (p.id === playerId) return !becameDead && p.alive;
+    return p.alive;
+  });
+
+  const aliveLarpers = aliveAfter.filter(p => getPlayerRole(roomData, p.id) === "larper");
+  const aliveCivils = aliveAfter.filter(p => isPlayerCivilTeam(roomData, p.id));
+
+  if (aliveLarpers.length === 0) {
+    finishGame(updates, "civil", "Все Ларперы выбыли из игры!");
+    db.ref("rooms/" + currentRoom).update(updates);
+    return;
+  }
+  if (aliveCivils.length <= aliveLarpers.length) {
+    finishGame(updates, "larper", "Ларперов стало не меньше, чем мирных!");
+    db.ref("rooms/" + currentRoom).update(updates);
+    return;
+  }
+
+  const order = roomData.order || [];
+  let nextIdx = (roomData.turnIndex || 0) + 1;
+  let nextRound = currentRound;
+
+  while (nextIdx < order.length) {
+    const candId = order[nextIdx];
+    const candAlive = (candId === playerId) ? !becameDead : Boolean(roomData.players[candId] && roomData.players[candId].alive);
+    if (candAlive) break;
+    nextIdx++;
+  }
+
+  if (nextIdx >= order.length) {
+    if (currentRound < maxRounds) {
+      nextRound = currentRound + 1;
+      nextIdx = 0;
+      while (nextIdx < order.length) {
+        const candId = order[nextIdx];
+        const candAlive = (candId === playerId) ? !becameDead : Boolean(roomData.players[candId] && roomData.players[candId].alive);
+        if (candAlive) break;
+        nextIdx++;
+      }
+      updates["round"] = nextRound;
+      updates["turnIndex"] = nextIdx;
+      updates["phaseEnd"] = Date.now() + getTurnDurationMs();
+      updates["turnStartedAt"] = Date.now();
+    } else {
+      updates["phase"] = "vote";
+      updates["votes"] = null;
+      updates["phaseEnd"] = Date.now() + 50000;
+    }
+  } else {
+    updates["turnIndex"] = nextIdx;
+    updates["phaseEnd"] = Date.now() + getTurnDurationMs();
+    updates["turnStartedAt"] = Date.now();
+  }
+
+  db.ref("rooms/" + currentRoom).update(updates).then(() => {
+    pruneOldAssociations();
+  });
+}
+
+function toggleReaction(assocId, emoji, isActive) {
+  triggerHaptic("light");
+  playSfx("click");
+  const path = "rooms/" + currentRoom + "/associations/" + assocId + "/reactions/" + emoji + "/" + myId;
+  if (isActive) db.ref(path).remove();
+  else db.ref(path).set(true);
+}
+
+function sendChat() {
+  const me = roomData && roomData.players && roomData.players[myId];
+  if (!me || !me.alive) return;
+  const inp = document.getElementById("input-chat");
+  const text = inp.value.trim();
+  if (!text) return;
+
+  triggerHaptic("light");
+  playSfx("click");
+  inp.value = "";
+  db.ref("rooms/" + currentRoom + "/chat").push({
+    name: getNick(),
+    text: text
+  });
+}
+
+function sendQuickChat(phrase) {
+  const me = roomData && roomData.players && roomData.players[myId];
+  if (!me || !me.alive) return;
+  triggerHaptic("light");
+  playSfx("click");
+  db.ref("rooms/" + currentRoom + "/chat").push({
+    name: getNick(),
+    text: phrase
+  });
+}
+
+function sendGhostChat() {
+  const me = roomData && roomData.players && roomData.players[myId];
+  if (!me || me.alive) return;
+  const inp = document.getElementById("input-ghost-chat");
+  const text = inp.value.trim();
+  if (!text) return;
+
+  triggerHaptic("light");
+  inp.value = "";
+  db.ref("rooms/" + currentRoom + "/ghostChat").push({
+    name: getNick(),
+    text: text
+  });
+}
+
+function castVote(targetId) {
+  const me = roomData && roomData.players && roomData.players[myId];
+  if (!me || !me.alive) return;
+  triggerHaptic("medium");
+  playSfx("click");
+
+  db.ref("rooms/" + currentRoom + "/votes/" + myId).set(targetId).then(() => {
+    db.ref("rooms/" + currentRoom).once("value").then(snap => {
+      const d = snap.val();
+      if (!d || d.phase !== "vote") return;
+      const aliveCount = Object.values(d.players || {}).filter(p => p.alive).length;
+      const voteCount = d.votes ? Object.keys(d.votes).length : 0;
+      if (voteCount >= aliveCount) {
+        startTallyPhase();
+      }
+    });
+  });
+}
+
+function startTallyPhase() {
+  db.ref("rooms/" + currentRoom).once("value").then(snap => {
+    const d = snap.val();
+    if (!d || d.phase !== "vote") return;
+
+    const votes = d.votes || {};
+    const tally = {};
+    Object.values(votes).forEach(target => {
+      tally[target] = (tally[target] || 0) + 1;
+    });
+
+    let maxVotes = 0;
+    let topTargets = [];
+    Object.entries(tally).forEach(([target, count]) => {
+      if (count > maxVotes) {
+        maxVotes = count;
+        topTargets = [target];
+      } else if (count === maxVotes) {
+        topTargets.push(target);
+      }
+    });
+
+    let pendingEliminated = "";
+    let verdictText = "";
+
+    if (topTargets.length !== 1 || topTargets[0] === "skip") {
+      verdictText = "🤝 Голоса разделились или выбран пропуск — никто не выбыл!";
+    } else {
+      pendingEliminated = topTargets[0];
+      const victim = d.players[pendingEliminated];
+      const victimName = victim ? victim.name : "Игрок";
+      const victimRole = getPlayerRole(d, pendingEliminated);
+      const roleShort = ROLE_LABELS[victimRole] || "Мирный";
+      verdictText = "⚖️ По итогам суда выбывает " + victimName + " — " + roleShort + "!";
+    }
+
+    db.ref("rooms/" + currentRoom).update({
+      phase: "tally",
+      pendingEliminated: pendingEliminated,
+      lastTallyResult: verdictText,
+      phaseEnd: Date.now() + 5500,
+      lastActivity: Date.now()
+    });
+  });
+}
+
+function applyTallyDecision() {
+  db.ref("rooms/" + currentRoom).once("value").then(snap => {
+    const d = snap.val();
+    if (!d || d.phase !== "tally") return;
+
+    const updates = {};
+    const eliminatedId = d.pendingEliminated || "";
+    const aliveBefore = Object.values(d.players || {}).filter(p => p.alive);
+
+    if (!eliminatedId) {
+      startNextStage(d, updates, aliveBefore.map(p => p.id));
+      db.ref("rooms/" + currentRoom).update(updates);
+      return;
+    }
+
+    const victimRole = getPlayerRole(d, eliminatedId);
+    updates["players/" + eliminatedId + "/alive"] = false;
+    updates["eliminatedId"] = eliminatedId;
+
+    if (victimRole === "joker") {
+      const vName = (d.players[eliminatedId] && d.players[eliminatedId].name) || "Джокер";
+      finishGame(updates, "joker", "Вы выгнали Джокера (" + vName + ") — он забирает соло-победу!", eliminatedId);
+      db.ref("rooms/" + currentRoom).update(updates);
+      return;
+    }
+
+    const remainingAlive = aliveBefore.filter(p => p.id !== eliminatedId);
+    const remainingLarpers = remainingAlive.filter(p => getPlayerRole(d, p.id) === "larper");
+    const remainingCivils = remainingAlive.filter(p => isPlayerCivilTeam(d, p.id));
+
+    if (remainingLarpers.length === 0) {
+      finishGame(updates, "civil", "Все Ларперы разоблачены!");
+      db.ref("rooms/" + currentRoom).update(updates);
+      return;
+    }
+
+    if (remainingCivils.length <= remainingLarpers.length) {
+      finishGame(updates, "larper", "Ларперы перехитрили мирных и сравнялись по числу!");
+      db.ref("rooms/" + currentRoom).update(updates);
+      return;
+    }
+
+    startNextStage(d, updates, remainingAlive.map(p => p.id));
+    db.ref("rooms/" + currentRoom).update(updates);
+  });
+}
+
+function startNextStage(d, updates, aliveIds) {
+  const newOrder = (d.order || []).filter(id => aliveIds.includes(id));
+  updates["stage"] = (d.stage || 1) + 1;
+  updates["round"] = 1;
+  updates["order"] = newOrder;
+  updates["turnIndex"] = 0;
+  updates["votes"] = null;
+  updates["chat"] = null;
+  updates["phase"] = "turns";
+  updates["phaseEnd"] = Date.now() + getTurnDurationMs();
+  updates["turnStartedAt"] = Date.now();
+  updates["lastActivity"] = Date.now();
+}
+
+function finishGame(updates, winnerTeam, reasonText, jokerWinnerId = "") {
+  updates["phase"] = "end";
+  updates["winner"] = winnerTeam;
+  updates["winReason"] = reasonText;
+  updates["lastActivity"] = Date.now();
+
+  const currentScores = (roomData && roomData.scores) ? { ...roomData.scores } : {};
+  const players = Object.values((roomData && roomData.players) || {});
+
+  players.forEach(p => {
+    const pRole = getPlayerRole(roomData, p.id);
+    let add = 0;
+    if (winnerTeam === "joker" && p.id === jokerWinnerId) {
+      add = 3;
+    } else if (winnerTeam === "civil" && isPlayerCivilTeam(roomData, p.id)) {
+      add = 1;
+    } else if (winnerTeam === "larper" && pRole === "larper") {
+      add = 2;
+    }
+    currentScores[p.id] = (currentScores[p.id] || 0) + add;
+  });
+
+  updates["scores"] = currentScores;
+}
+
+function backToLobby() {
+  if (!roomData || roomData.host !== myId) return;
+  triggerHaptic("light");
+  playSfx("click");
+  const updatedPlayers = {};
+  Object.values(roomData.players || {}).forEach(p => {
+    updatedPlayers[p.id] = { ...p, alive: true, afkCount: 0 };
+  });
+
+  db.ref("rooms/" + currentRoom).update({
+    status: "lobby",
+    phase: null,
+    round: 1,
+    stage: 1,
+    word: "",
+    wordCandidates: null,
+    larperHint: "",
+    larperId: "",
+    larperIds: null,
+    leaderId: "",
+    jokerId: "",
+    jokerWord: "",
+    analystId: "",
+    analystUsed: false,
+    analystTarget: "",
+    analystResult: "",
+    roles: null,
+    associations: null,
+    chat: null,
+    ghostChat: null,
+    votes: null,
+    eliminatedId: null,
+    pendingEliminated: null,
+    lastTallyResult: null,
+    winner: null,
+    winReason: null,
+    players: updatedPlayers,
+    lastActivity: Date.now()
+  });
+}
 
