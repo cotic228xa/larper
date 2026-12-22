@@ -1,727 +1,544 @@
 
 // ============================================================================
-// ЛАРПЕР 1.0 — МОДУЛЬ ПРОФИЛЯ, УРОВНЕЙ, VIP, STARS, ADSGRAM И АДМИН-ПАНЕЛИ
-// Файл 2 из 3 (подключается после words.js и перед game.js)
+// ЛАРПЕР 1.0 — МОДУЛЬ ПРОФИЛЯ, VIP (STARS), ADSGRAM, ЗВУКА И АДМИН-ПАНЕЛИ
 // ============================================================================
 
-const BOT_USERNAME = "Larper_play_bot";
-const ADMIN_IDS = ["tg_5334002062"];
+const ADMIN_TG_ID = "tg_5334002062";
 const ADSGRAM_BLOCK_ID = "67146";
-const STARS_WORKER_URL = "https://larper.elisejfrolin.workers.dev/create-invoice";
+const STARS_WORKER_URL = "https://larper.elisejfrolin.workers.dev";
 
-const firebaseConfig = {
-  apiKey: "AIzaSyC13WKtJ90J-gEanvdVjQx68XEn6XOUEWU",
-  authDomain: "larper-3c5e1.firebaseapp.com",
-  databaseURL: "https://larper-3c5e1-default-rtdb.firebaseio.com",
-  projectId: "larper-3c5e1",
-  storageBucket: "larper-3c5e1.firebasestorage.app",
-  messagingSenderId: "402645959784",
-  appId: "1:402645959784:web:ae7c5bd4c42fdd5302e7dd"
-};
-
-if (!firebase.apps.length) {
-  firebase.initializeApp(firebaseConfig);
-}
-const db = firebase.database();
-
-const tg = window.Telegram && window.Telegram.WebApp;
-if (tg) {
-  tg.ready();
-  tg.expand();
-}
-
-// ============================================================================
-// ИДЕНТИФИКАЦИЯ ИГРОКА И АДМИНИСТРАТОРА
-// ============================================================================
-let myId = "";
-if (tg && tg.initDataUnsafe && tg.initDataUnsafe.user && tg.initDataUnsafe.user.id) {
-  myId = "tg_" + String(tg.initDataUnsafe.user.id);
-  localStorage.setItem("larper_uid", myId);
-} else {
-  myId = localStorage.getItem("larper_uid");
-  if (!myId) {
-    myId = "guest_" + Math.random().toString(36).substring(2, 10);
-    localStorage.setItem("larper_uid", myId);
-  }
-}
-
-const isAdmin = ADMIN_IDS.includes(myId);
-
-// ============================================================================
-// НАСТРОЙКИ ТЕМЫ, ЗВУКА, ФОНОВОЙ МУЗЫКИ И ВИБРООТКЛИКА
-// ============================================================================
-let nyThemeEnabled = localStorage.getItem("larper_ny_theme") !== "0";
-let soundEnabled = localStorage.getItem("larper_sound") === "1";
-let musicEnabled = localStorage.getItem("larper_music") === "1";
-let vibroEnabled = localStorage.getItem("larper_vibro") !== "0";
-
-let audioCtx = null;
-let bgMusicTimer = null;
-let bgMusicStep = 0;
-
-function ensureAudioContext() {
-  if (!audioCtx) {
-    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-    if (AudioContextClass) {
-      audioCtx = new AudioContextClass();
-    }
-  }
-  if (audioCtx && audioCtx.state === "suspended") {
-    audioCtx.resume().catch(() => {});
-  }
-  return audioCtx;
-}
-
-function playSfx(type) {
-  if (!soundEnabled) return;
-  try {
-    const ctx = ensureAudioContext();
-    if (!ctx) return;
-    const now = ctx.currentTime;
-
-    if (type === "click") {
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = "sine";
-      osc.frequency.setValueAtTime(520, now);
-      osc.frequency.exponentialRampToValueAtTime(680, now + 0.06);
-      gain.gain.setValueAtTime(0.08, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start(now);
-      osc.stop(now + 0.065);
-    } else if (type === "turn") {
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = "triangle";
-      osc.frequency.setValueAtTime(440, now);
-      osc.frequency.setValueAtTime(660, now + 0.09);
-      gain.gain.setValueAtTime(0.12, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start(now);
-      osc.stop(now + 0.23);
-    } else if (type === "vote") {
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = "sawtooth";
-      osc.frequency.setValueAtTime(300, now);
-      osc.frequency.exponentialRampToValueAtTime(220, now + 0.25);
-      gain.gain.setValueAtTime(0.09, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start(now);
-      osc.stop(now + 0.27);
-    } else if (type === "win") {
-      const notes = [523.25, 659.25, 783.99, 1046.5];
-      notes.forEach((freq, idx) => {
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        osc.type = "triangle";
-        const t = now + idx * 0.09;
-        osc.frequency.setValueAtTime(freq, t);
-        gain.gain.setValueAtTime(0.11, t);
-        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.24);
-        osc.connect(gain);
-        gain.connect(ctx.destination);
-        osc.start(t);
-        osc.stop(t + 0.25);
-      });
-    }
-  } catch (e) {}
-}
-
-function startBgMusicLoop() {
-  stopBgMusicLoop();
-  if (!musicEnabled) return;
-  const melody = [261.63, 329.63, 392.0, 493.88, 392.0, 329.63, 293.66, 392.0];
-  bgMusicTimer = setInterval(() => {
-    if (!musicEnabled) return;
-    try {
-      const ctx = ensureAudioContext();
-      if (!ctx) return;
-      const now = ctx.currentTime;
-      const freq = melody[bgMusicStep % melody.length];
-      bgMusicStep++;
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = "sine";
-      osc.frequency.setValueAtTime(freq, now);
-      gain.gain.setValueAtTime(0.025, now);
-      gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.55);
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start(now);
-      osc.stop(now + 0.58);
-    } catch (e) {}
-  }, 650);
-}
-
-function stopBgMusicLoop() {
-  if (bgMusicTimer) {
-    clearInterval(bgMusicTimer);
-    bgMusicTimer = null;
-  }
-}
-
-function triggerHaptic(type) {
-  if (!vibroEnabled) return;
-  try {
-    if (tg && tg.HapticFeedback) {
-      if (type === "success" || type === "warning" || type === "error") {
-        tg.HapticFeedback.notificationOccurred(type);
-      } else {
-        tg.HapticFeedback.impactOccurred(type || "light");
-      }
-    } else if (navigator.vibrate) {
-      navigator.vibrate(type === "heavy" ? 60 : 25);
-    }
-  } catch (e) {}
-}
-
-function applyNewYearTheme() {
-  document.body.classList.toggle("theme-newyear", nyThemeEnabled);
-  const snowLayer = document.getElementById("snow-layer");
-  if (snowLayer) {
-    snowLayer.classList.toggle("hidden", !nyThemeEnabled);
-  }
-}
-
-function toggleNewYearTheme() {
-  nyThemeEnabled = !nyThemeEnabled;
-  localStorage.setItem("larper_ny_theme", nyThemeEnabled ? "1" : "0");
-  applyNewYearTheme();
-  syncSettingsButtons();
-  triggerHaptic("light");
-  playSfx("click");
-}
-
-function toggleSoundSetting() {
-  soundEnabled = !soundEnabled;
-  localStorage.setItem("larper_sound", soundEnabled ? "1" : "0");
-  syncSettingsButtons();
-  triggerHaptic("light");
-  if (soundEnabled) playSfx("turn");
-}
-
-function toggleMusicSetting() {
-  musicEnabled = !musicEnabled;
-  localStorage.setItem("larper_music", musicEnabled ? "1" : "0");
-  syncSettingsButtons();
-  triggerHaptic("light");
-  if (musicEnabled) startBgMusicLoop();
-  else stopBgMusicLoop();
-}
-
-function toggleVibroSetting() {
-  vibroEnabled = !vibroEnabled;
-  localStorage.setItem("larper_vibro", vibroEnabled ? "1" : "0");
-  syncSettingsButtons();
-  if (vibroEnabled) triggerHaptic("medium");
-}
-
-function syncSettingsButtons() {
-  const bNy = document.getElementById("btn-toggle-ny");
-  if (bNy) {
-    bNy.textContent = nyThemeEnabled ? "✅ Вкл" : "❌ Выкл";
-    bNy.className = nyThemeEnabled ? "btn-sm btn-success" : "btn-sm btn-sec";
-  }
-  const bSnd = document.getElementById("btn-toggle-sound");
-  if (bSnd) {
-    bSnd.textContent = soundEnabled ? "✅ Вкл" : "❌ Выкл";
-    bSnd.className = soundEnabled ? "btn-sm btn-success" : "btn-sm btn-sec";
-  }
-  const bMus = document.getElementById("btn-toggle-music");
-  if (bMus) {
-    bMus.textContent = musicEnabled ? "✅ Вкл" : "❌ Выкл";
-    bMus.className = musicEnabled ? "btn-sm btn-success" : "btn-sm btn-sec";
-  }
-  const bVib = document.getElementById("btn-toggle-vibro");
-  if (bVib) {
-    bVib.textContent = vibroEnabled ? "✅ Вкл" : "❌ Выкл";
-    bVib.className = vibroEnabled ? "btn-sm btn-success" : "btn-sm btn-sec";
-  }
-}
-
-// ============================================================================
-// СИСТЕМА УРОВНЕЙ (0–10, ДО 3000 XP) И НАГРАД КАСТОМИЗАЦИИ
-// ============================================================================
-const LEVEL_THRESHOLDS = [
-  { level: 0, xp: 0, title: "Новичок" },
-  { level: 1, xp: 100, title: "Сыщик-стажёр" },
-  { level: 2, xp: 250, title: "Мастер намёков" },
-  { level: 3, xp: 450, title: "Хитрый лис" },
-  { level: 4, xp: 700, title: "Тень стола" },
-  { level: 5, xp: 1000, title: "Ветеран блефа" },
-  { level: 6, xp: 1350, title: "Интуиция 100%" },
-  { level: 7, xp: 1750, title: "Гроза Ларперов" },
-  { level: 8, xp: 2150, title: "Магистр слов" },
-  { level: 9, xp: 2550, title: "Легенда арены" },
-  { level: 10, xp: 3000, title: "Абсолютный Ларпер" }
+const LEVELS = [
+  { lvl: 0, xp: 0, title: "Новичок", colorName: "", frameName: "", textName: "" },
+  { lvl: 1, xp: 100, title: "Сыщик-стажёр", colorName: "Мята", frameName: "Мята", textName: "Мятный" },
+  { lvl: 2, xp: 250, title: "Наблюдатель", colorName: "Небо", frameName: "Небо", textName: "Небесный" },
+  { lvl: 3, xp: 450, title: "Следопыт", colorName: "Сирень", frameName: "Сирень", textName: "Сиреневый" },
+  { lvl: 4, xp: 700, title: "Мастер блефа", colorName: "Персик", frameName: "Персик", textName: "Персиковый" },
+  { lvl: 5, xp: 1000, title: "Детектив", colorName: "Лимон", frameName: "Лимон", textName: "Лимонный" },
+  { lvl: 6, xp: 1400, title: "Тень", colorName: "Бирюза", frameName: "Бирюза", textName: "Бирюзовый" },
+  { lvl: 7, xp: 1900, title: "Агент", colorName: "Роза", frameName: "Роза", textName: "Розовый" },
+  { lvl: 8, xp: 2500, title: "Стратег", colorName: "Индиго", frameName: "Индиго", textName: "Индиго" },
+  { lvl: 9, xp: 3200, title: "Магистр лжи", colorName: "Коралл", frameName: "Коралл", textName: "Коралловый" },
+  { lvl: 10, xp: 4000, title: "Легенда ЛАРПЕРА", colorName: "Звезда", frameName: "Звезда", textName: "Золотистый" }
 ];
 
-const NICK_COLOR_OPTIONS = [
-  { id: "", label: "Стандарт", reqLevel: 0, vip: false },
-  { id: "nick-lvl-1", label: "Мята", reqLevel: 1, vip: false },
-  { id: "nick-lvl-2", label: "Небо", reqLevel: 2, vip: false },
-  { id: "nick-lvl-3", label: "Сирень", reqLevel: 3, vip: false },
-  { id: "nick-lvl-4", label: "Персик", reqLevel: 4, vip: false },
-  { id: "nick-lvl-5", label: "Лимон", reqLevel: 5, vip: false },
-  { id: "nick-lvl-6", label: "Бирюза", reqLevel: 6, vip: false },
-  { id: "nick-lvl-7", label: "Роза", reqLevel: 7, vip: false },
-  { id: "nick-lvl-8", label: "Индиго", reqLevel: 8, vip: false },
-  { id: "nick-lvl-9", label: "Коралл", reqLevel: 9, vip: false },
-  { id: "nick-lvl-10", label: "Звезда", reqLevel: 10, vip: false },
-  { id: "nick-vip-neon", label: "👑 Неон", reqLevel: 0, vip: true },
-  { id: "nick-vip-gold", label: "👑 Золото", reqLevel: 0, vip: true },
-  { id: "nick-vip-cyber", label: "👑 Кибер", reqLevel: 0, vip: true },
-  { id: "nick-vip-fire", label: "👑 Огонь", reqLevel: 0, vip: true },
-  { id: "nick-vip-frost", label: "👑 Мороз", reqLevel: 0, vip: true }
+const VIP_NICK_STYLES = [
+  { id: "nick-vip-neon", name: "👑 Неон" },
+  { id: "nick-vip-gold", name: "👑 Золото" },
+  { id: "nick-vip-cyber", name: "👑 Кибер" },
+  { id: "nick-vip-fire", name: "👑 Огонь" },
+  { id: "nick-vip-frost", name: "👑 Мороз" }
 ];
 
-const FRAME_OPTIONS = [
-  { id: "", label: "Без рамки", reqLevel: 0, vip: false },
-  { id: "frame-lvl-1", label: "Мята", reqLevel: 1, vip: false },
-  { id: "frame-lvl-2", label: "Небо", reqLevel: 2, vip: false },
-  { id: "frame-lvl-3", label: "Сирень", reqLevel: 3, vip: false },
-  { id: "frame-lvl-4", label: "Персик", reqLevel: 4, vip: false },
-  { id: "frame-lvl-5", label: "Лимон", reqLevel: 5, vip: false },
-  { id: "frame-lvl-6", label: "Бирюза", reqLevel: 6, vip: false },
-  { id: "frame-lvl-7", label: "Роза", reqLevel: 7, vip: false },
-  { id: "frame-lvl-8", label: "Индиго", reqLevel: 8, vip: false },
-  { id: "frame-lvl-9", label: "Коралл", reqLevel: 9, vip: false },
-  { id: "frame-lvl-10", label: "Звезда", reqLevel: 10, vip: false },
-  { id: "frame-vip-neon", label: "👑 Неон", reqLevel: 0, vip: true },
-  { id: "frame-vip-gold", label: "👑 Золото", reqLevel: 0, vip: true },
-  { id: "frame-vip-cyber", label: "👑 Кибер", reqLevel: 0, vip: true },
-  { id: "frame-vip-emerald", label: "👑 Изумруд", reqLevel: 0, vip: true },
-  { id: "frame-vip-newyear", label: "👑 Мороз", reqLevel: 0, vip: true }
+const VIP_FRAME_STYLES = [
+  { id: "frame-vip-neon", name: "👑 Неон" },
+  { id: "frame-vip-gold", name: "👑 Золото" },
+  { id: "frame-vip-cyber", name: "👑 Кибер" },
+  { id: "frame-vip-emerald", name: "👑 Изумруд" },
+  { id: "frame-vip-newyear", name: "👑 Мороз" }
 ];
 
-const TEXT_COLOR_OPTIONS = [
-  { id: "", label: "Белый (стандарт)", reqLevel: 0, vip: false },
-  { id: "text-lvl-1", label: "Мятный", reqLevel: 1, vip: false },
-  { id: "text-lvl-2", label: "Небесный", reqLevel: 2, vip: false },
-  { id: "text-lvl-3", label: "Лаванда", reqLevel: 3, vip: false },
-  { id: "text-lvl-4", label: "Кремовый", reqLevel: 4, vip: false },
-  { id: "text-lvl-5", label: "Солнечный", reqLevel: 5, vip: false },
-  { id: "text-lvl-6", label: "Аква", reqLevel: 6, vip: false },
-  { id: "text-lvl-7", label: "Пудра", reqLevel: 7, vip: false },
-  { id: "text-lvl-8", label: "Индиго", reqLevel: 8, vip: false },
-  { id: "text-lvl-9", label: "Персик", reqLevel: 9, vip: false },
-  { id: "text-lvl-10", label: "Светло-золотой", reqLevel: 10, vip: false },
-  { id: "text-vip-gold", label: "👑 Золотой", reqLevel: 0, vip: true },
-  { id: "text-vip-frost", label: "👑 Морозный", reqLevel: 0, vip: true }
+const VIP_TEXT_STYLES = [
+  { id: "text-vip-gold", name: "👑 Золотой текст" },
+  { id: "text-vip-frost", name: "👑 Морозный текст" }
 ];
 
-const BADGE_OPTIONS = [
-  { id: "", label: "Без значка", reqLevel: 0, vip: false },
-  { id: "⚡", label: "⚡ Молния", reqLevel: 5, vip: false },
-  { id: "🦊", label: "🦊 Лис", reqLevel: 5, vip: false },
-  { id: "🎯", label: "🎯 Снайпер", reqLevel: 10, vip: false },
-  { id: "🌟", label: "🌟 Звезда", reqLevel: 10, vip: false },
-  { id: "💎", label: "👑 Алмаз", reqLevel: 0, vip: true },
-  { id: "🔥", label: "👑 Огонь", reqLevel: 0, vip: true },
-  { id: "❄️", label: "👑 Снежинка", reqLevel: 0, vip: true },
-  { id: "🏆", label: "👑 Кубок", reqLevel: 0, vip: true }
+const BADGES_CATALOG = [
+  { id: "", name: "Без значка", icon: "", reqLvl: 0, vipOnly: false },
+  { id: "⚡", name: "Молния (5ур)", icon: "⚡", reqLvl: 5, vipOnly: false },
+  { id: "🦊", name: "Лис (5ур)", icon: "🦊", reqLvl: 5, vipOnly: false },
+  { id: "🎯", name: "Снайпер (10ур)", icon: "🎯", reqLvl: 10, vipOnly: false },
+  { id: "🌟", name: "Звезда (10ур)", icon: "🌟", reqLvl: 10, vipOnly: false },
+  { id: "💎", name: "Алмаз", icon: "💎", reqLvl: 0, vipOnly: true },
+  { id: "🔥", name: "Огонь", icon: "🔥", reqLvl: 0, vipOnly: true },
+  { id: "❄️", name: "Снежинка", icon: "❄️", reqLvl: 0, vipOnly: true },
+  { id: "🏆", name: "Кубок", icon: "🏆", reqLvl: 0, vipOnly: true }
 ];
 
-const VIP_EXTRA_REACTIONS = ["🔥", "💎", "👑", "🫡", "🤯", "💜"];
+const VIP_FIFTH_REACTIONS = ["🔥", "💎", "👑", "🫡", "🤯", "💜"];
 
 let userProfile = {
   xp: 0,
   vipUntil: 0,
-  tempFrameUntil: 0,
+  banned: false,
   lastBonusAt: 0,
+  tempFrameUntil: 0,
+  levelChoices: {},
   activeColor: "",
   activeFrame: "",
   activeText: "",
   activeBadge: "",
-  vipReaction: "🔥",
-  banned: false
+  vipReaction: "🔥"
 };
 
-let currentFeedbackType = "idea";
+let nyThemeEnabled = localStorage.getItem("larper_ny") !== "0";
+let soundEnabled = localStorage.getItem("larper_sound") === "1";
+let musicEnabled = localStorage.getItem("larper_music") === "1";
+let feedbackType = "idea";
 let currentAdminTab = "radar";
+let audioCtx = null;
+let musicInterval = null;
 let bonusTimerInterval = null;
 
-function isUserVip() {
-  return Number(userProfile.vipUntil || 0) > Date.now();
-}
-
-function getUserLevelInfo(xpVal) {
-  const xp = Math.max(0, Number(xpVal) || 0);
-  let current = LEVEL_THRESHOLDS[0];
-  let next = LEVEL_THRESHOLDS[1] || null;
-  for (let i = 0; i < LEVEL_THRESHOLDS.length; i++) {
-    if (xp >= LEVEL_THRESHOLDS[i].xp) {
-      current = LEVEL_THRESHOLDS[i];
-      next = LEVEL_THRESHOLDS[i + 1] || null;
-    }
-  }
-  return { current, next, xp };
-}
-
-function getEffectiveFrame() {
-  if (userProfile.activeFrame) {
-    const fObj = FRAME_OPTIONS.find(f => f.id === userProfile.activeFrame);
-    if (fObj && fObj.vip && !isUserVip()) {
-      if (Number(userProfile.tempFrameUntil || 0) > Date.now() && userProfile.activeFrame === "frame-vip-neon") {
-        return "frame-vip-neon";
-      }
-      return "";
-    }
-    return userProfile.activeFrame;
-  }
-  if (Number(userProfile.tempFrameUntil || 0) > Date.now()) {
-    return "frame-vip-neon";
-  }
-  return "";
-}
-
-function applyInterfaceTextColor() {
-  const allTextClasses = TEXT_COLOR_OPTIONS.map(t => t.id).filter(Boolean);
-  document.body.classList.remove(...allTextClasses);
-  if (userProfile.activeText) {
-    const tObj = TEXT_COLOR_OPTIONS.find(t => t.id === userProfile.activeText);
-    if (!tObj || !tObj.vip || isUserVip()) {
-      document.body.classList.add(userProfile.activeText);
-    }
-  }
-}
-
-function formatPlayerNameHtml(playerObj) {
-  const rawName = String((playerObj && playerObj.name) || "Игрок")
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;");
-  const colorCls = (playerObj && playerObj.colorClass) ? ` class="${playerObj.colorClass}"` : "";
-  const badgeStr = (playerObj && playerObj.badge) ? ` ${playerObj.badge}` : "";
-  const crownStr = (playerObj && playerObj.isVip) ? `<span class="vip-crown">👑</span>` : "";
-  return `${crownStr}<span${colorCls} style="font-weight:700;">${rawName}</span>${badgeStr}`;
-}
-
 // ============================================================================
-// ЗАГРУЗКА ДАННЫХ ПОЛЬЗОВАТЕЛЯ, ОБЪЯВЛЕНИЙ И ОТКРЫТЫХ КОМНАТ
+// ИНИЦИАЛИЗАЦИЯ ПОЛЬЗОВАТЕЛЯ И ОНЛАЙНА
 // ============================================================================
+
 function initProfileSystem() {
   applyNewYearTheme();
-  syncSettingsButtons();
+  updateSoundButton();
+  updateMusicButton();
 
-  if (isAdmin) {
-    const admBtn = document.getElementById("btn-admin-open");
-    if (admBtn) admBtn.classList.remove("hidden");
-  }
-
-  const idSpan = document.getElementById("settings-my-id");
-  if (idSpan) {
-    idSpan.textContent = myId;
-    idSpan.style.cursor = "pointer";
-    idSpan.onclick = () => {
-      if (typeof fallbackCopy === "function") fallbackCopy(myId);
-      triggerHaptic("light");
-      idSpan.textContent = myId + " ✅";
-      setTimeout(() => { idSpan.textContent = myId; }, 1400);
+  const idLabel = document.getElementById("settings-my-id");
+  if (idLabel) {
+    idLabel.textContent = myId;
+    idLabel.style.cursor = "pointer";
+    idLabel.onclick = () => {
+      fallbackCopy(myId);
+      idLabel.textContent = "✅ Скопировано!";
+      setTimeout(() => { idLabel.textContent = myId; }, 1500);
     };
   }
 
-  // Слушаем профиль текущего игрока в Firebase
+  if (myId === ADMIN_TG_ID) {
+    const adminBtn = document.getElementById("btn-admin-open");
+    if (adminBtn) adminBtn.classList.remove("hidden");
+  }
+
   db.ref("users/" + myId).on("value", snap => {
-    const data = snap.val() || {};
-    userProfile = {
-      xp: Number(data.xp) || 0,
-      vipUntil: Number(data.vipUntil) || 0,
-      tempFrameUntil: Number(data.tempFrameUntil) || 0,
-      lastBonusAt: Number(data.lastBonusAt) || 0,
-      activeColor: data.activeColor || "",
-      activeFrame: data.activeFrame || "",
-      activeText: data.activeText || "",
-      activeBadge: data.activeBadge || "",
-      vipReaction: data.vipReaction || "🔥",
-      banned: Boolean(data.banned)
-    };
+    const val = snap.val() || {};
+    userProfile = Object.assign({
+      xp: 0,
+      vipUntil: 0,
+      banned: false,
+      lastBonusAt: 0,
+      tempFrameUntil: 0,
+      levelChoices: {},
+      activeColor: "",
+      activeFrame: "",
+      activeText: "",
+      activeBadge: "",
+      vipReaction: "🔥"
+    }, val);
 
-    if (userProfile.banned) {
-      document.body.innerHTML = `<div class="container" style="justify-content:center; align-items:center; text-align:center;">
-        <div class="card">
-          <h2 style="color:var(--danger);">⛔ Доступ ограничен</h2>
-          <p class="sub" style="margin-top:8px;">Ваш аккаунт заблокирован администратором игры.</p>
-        </div>
-      </div>`;
+    if (userProfile.banned && myId !== ADMIN_TG_ID) {
+      document.body.innerHTML = "<div style='padding:30px;text-align:center;color:#ef4444;font-weight:800;font-size:18px;'>⛔ Ваш аккаунт заблокирован администратором.</div>";
       return;
     }
 
-    // Автосброс VIP-стилей, если срок VIP истёк
-    const vip = isUserVip();
-    if (!vip) {
-      const upd = {};
-      const cObj = NICK_COLOR_OPTIONS.find(c => c.id === userProfile.activeColor);
-      if (cObj && cObj.vip) upd.activeColor = "";
-
-      const fObj = FRAME_OPTIONS.find(f => f.id === userProfile.activeFrame);
-      const hasTempNeon = Number(userProfile.tempFrameUntil || 0) > Date.now() && userProfile.activeFrame === "frame-vip-neon";
-      if (fObj && fObj.vip && !hasTempNeon) upd.activeFrame = "";
-
-      const tObj = TEXT_COLOR_OPTIONS.find(t => t.id === userProfile.activeText);
-      if (tObj && tObj.vip) upd.activeText = "";
-
-      const bObj = BADGE_OPTIONS.find(b => b.id === userProfile.activeBadge);
-      if (bObj && bObj.vip) upd.activeBadge = "";
-
-      if (Object.keys(upd).length > 0) {
-        db.ref("users/" + myId).update(upd);
+    // Если VIP истёк — очищаем VIP-оформление
+    if (!isUserVip()) {
+      const cleanup = {};
+      if (String(userProfile.activeColor).startsWith("nick-vip-")) cleanup.activeColor = "";
+      if (String(userProfile.activeText).startsWith("text-vip-")) cleanup.activeText = "";
+      if (String(userProfile.activeFrame).startsWith("frame-vip-") && Date.now() > (Number(userProfile.tempFrameUntil) || 0)) {
+        cleanup.activeFrame = "";
+      }
+      const badgeObj = BADGES_CATALOG.find(b => b.id === userProfile.activeBadge);
+      if (badgeObj && badgeObj.vipOnly) cleanup.activeBadge = "";
+      if (Object.keys(cleanup).length > 0) {
+        db.ref("users/" + myId).update(cleanup);
       }
     }
 
-    applyInterfaceTextColor();
+    applyActiveTextTheme();
     renderProfileModal();
+  });
 
-    // Синхронизируем стили игрока в текущей комнате (если он в лобби/игре)
-    if (typeof currentRoom !== "undefined" && currentRoom && typeof roomData !== "undefined" && roomData && roomData.players && roomData.players[myId]) {
-      db.ref(`rooms/${currentRoom}/players/${myId}`).update({
-        isVip: vip,
-        colorClass: userProfile.activeColor || "",
-        frameClass: getEffectiveFrame(),
-        badge: userProfile.activeBadge || "",
-        vipReaction: vip ? (userProfile.vipReaction || "🔥") : ""
-      });
+  // Регистрация присутствия онлайн
+  const presRef = db.ref("presence/" + myId);
+  db.ref(".info/connected").on("value", snap => {
+    if (snap.val() === true) {
+      presRef.onDisconnect().remove();
+      presRef.set({ name: getNick(), at: Date.now() });
     }
   });
 
-  // Глобальное объявление от админа
+  // Глобальное объявление
   db.ref("config/announcement").on("value", snap => {
-    const text = snap.val();
+    const txt = snap.val();
     const box = document.getElementById("global-announcement");
     if (!box) return;
-    if (text && String(text).trim().length > 0) {
-      box.textContent = "📢 " + String(text).trim();
+    if (txt && String(txt).trim()) {
+      box.textContent = "📢 " + String(txt).trim();
       box.classList.remove("hidden");
     } else {
       box.classList.add("hidden");
     }
   });
 
-  // Подписка на открытые комнаты в сети
-  subscribePublicRooms();
+  loadPublicRooms();
+  startBonusCountdownLoop();
+}
+
+function isUserVip() {
+  return (Number(userProfile.vipUntil) || 0) > Date.now();
+}
+
+function getLevelInfo(xp) {
+  const safeXp = Math.max(0, Number(xp) || 0);
+  let cur = LEVELS[0];
+  let next = LEVELS[1] || null;
+  for (let i = 0; i < LEVELS.length; i++) {
+    if (safeXp >= LEVELS[i].xp) {
+      cur = LEVELS[i];
+      next = LEVELS[i + 1] || null;
+    }
+  }
+  return { cur, next, xp: safeXp };
+}
+
+function applyActiveTextTheme() {
+  const classesToRemove = [];
+  document.body.classList.forEach(cls => {
+    if (cls.startsWith("text-lvl-") || cls.startsWith("text-vip-")) classesToRemove.push(cls);
+  });
+  classesToRemove.forEach(c => document.body.classList.remove(c));
+  if (userProfile.activeText) {
+    document.body.classList.add(userProfile.activeText);
+  }
+}
+
+function formatPlayerNameHtml(name, meta) {
+  const safeName = escapeHtmlText(name || "Игрок");
+  if (!meta) return safeName;
+  const isVip = (Number(meta.vipUntil) || 0) > Date.now();
+  const colorCls = meta.activeColor || "";
+  const badge = meta.activeBadge || "";
+  const crown = isVip ? "👑" : "";
+  return crown + "<span class='" + escapeHtmlText(colorCls) + "'>" + safeName + "</span>" + (badge ? " " + escapeHtmlText(badge) : "");
+}
+
+function escapeHtmlText(str) {
+  return String(str || "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function getMyPublicMeta() {
+  return {
+    vipUntil: isUserVip() ? Number(userProfile.vipUntil) : 0,
+    activeColor: userProfile.activeColor || "",
+    activeFrame: getEffectiveFrame(),
+    activeBadge: userProfile.activeBadge || "",
+    vipReaction: isUserVip() ? (userProfile.vipReaction || "🔥") : ""
+  };
+}
+
+function getEffectiveFrame() {
+  const f = userProfile.activeFrame || "";
+  if (f === "frame-vip-neon" && !isUserVip() && Date.now() > (Number(userProfile.tempFrameUntil) || 0)) {
+    return "";
+  }
+  return f;
 }
 
 // ============================================================================
-// ОТРИСОВКА ПРОФИЛЯ И ВЫБОР КАСТОМИЗАЦИИ
+// КОМПАКТНЫЙ ПРОФИЛЬ, ВЫБОР НАГРАД ЗА УРОВЕНЬ И ЭКСКЛЮЗИВЫ VIP
 // ============================================================================
+
 function toggleProfileModal(show) {
   if (show) {
     triggerHaptic("light");
     playSfx("click");
     renderProfileModal();
-    if (bonusTimerInterval) clearInterval(bonusTimerInterval);
-    bonusTimerInterval = setInterval(updateBonusButtonState, 1000);
-  } else {
-    if (bonusTimerInterval) clearInterval(bonusTimerInterval);
   }
   document.getElementById("modal-profile").classList.toggle("hidden", !show);
 }
 
-function toggleRulesModal(show) {
-  if (show) {
-    triggerHaptic("light");
-    playSfx("click");
-  }
-  document.getElementById("modal-rules").classList.toggle("hidden", !show);
-}
-
-function toggleSettingsModal(show) {
-  if (show) {
-    triggerHaptic("light");
-    playSfx("click");
-    syncSettingsButtons();
-  }
-  document.getElementById("modal-settings").classList.toggle("hidden", !show);
-}
-
 function renderProfileModal() {
-  const vip = isUserVip();
-  const lvlInfo = getUserLevelInfo(userProfile.xp);
-  const curLvl = lvlInfo.current.level;
+  const modal = document.getElementById("modal-profile");
+  if (!modal) return;
 
+  const { cur, next, xp } = getLevelInfo(userProfile.xp);
+  const vip = isUserVip();
+  const choices = userProfile.levelChoices || {};
+
+  // Бейдж статуса VIP
   const vipBadge = document.getElementById("profile-vip-badge");
   if (vipBadge) {
     if (vip) {
-      const daysLeft = Math.max(1, Math.ceil((userProfile.vipUntil - Date.now()) / (24 * 60 * 60 * 1000)));
+      const daysLeft = Math.max(1, Math.ceil((Number(userProfile.vipUntil) - Date.now()) / (24 * 60 * 60 * 1000)));
+      vipBadge.textContent = "👑 VIP (" + daysLeft + " дн.)";
       vipBadge.className = "badge badge-score";
-      vipBadge.textContent = `👑 VIP (${daysLeft} дн.)`;
     } else {
-      vipBadge.className = "badge";
       vipBadge.textContent = "Обычный";
+      vipBadge.className = "badge";
     }
   }
 
-  const nickInp = document.getElementById("input-nick");
-  const displayNick = (nickInp && nickInp.value.trim()) || "Игрок";
+  // Превью карточки игрока
   const previewCard = document.getElementById("profile-preview-card");
-  const effFrame = getEffectiveFrame();
   if (previewCard) {
-    previewCard.className = "role-box profile-preview block-gap" + (effFrame ? " " + effFrame : "");
+    previewCard.className = "role-box profile-preview " + getEffectiveFrame();
   }
-
   const previewName = document.getElementById("profile-preview-name");
   if (previewName) {
-    previewName.innerHTML = formatPlayerNameHtml({
-      name: displayNick,
-      isVip: vip,
-      colorClass: userProfile.activeColor,
-      badge: userProfile.activeBadge
-    });
+    previewName.innerHTML = formatPlayerNameHtml(getNick(), getMyPublicMeta());
   }
 
   const lvlLabel = document.getElementById("profile-level-label");
   const xpFill = document.getElementById("profile-xp-fill");
   if (lvlLabel && xpFill) {
-    if (lvlInfo.next) {
-      const spanXp = lvlInfo.next.xp - lvlInfo.current.xp;
-      const gainedXp = lvlInfo.xp - lvlInfo.current.xp;
-      const pct = Math.min(100, Math.max(4, Math.round((gainedXp / spanXp) * 100)));
-      lvlLabel.textContent = `Ур. ${curLvl} (${lvlInfo.current.title}) • ${lvlInfo.xp} / ${lvlInfo.next.xp} XP`;
+    if (next) {
+      const prevXp = cur.xp;
+      const pct = Math.min(100, Math.max(0, Math.round(((xp - prevXp) / (next.xp - prevXp)) * 100)));
+      lvlLabel.textContent = "Ур. " + cur.lvl + " (" + cur.title + ") • " + xp + " / " + next.xp + " XP";
       xpFill.style.width = pct + "%";
     } else {
-      lvlLabel.textContent = `Ур. 10 (${lvlInfo.current.title}) • ${lvlInfo.xp} XP (МАКС)`;
+      lvlLabel.textContent = "Ур. 10 (" + cur.title + ") • " + xp + " XP (МАКС)";
       xpFill.style.width = "100%";
     }
   }
 
-  // Прогресс уровней: текущий и следующий
-  const lvlList = document.getElementById("profile-levels-list");
-  if (lvlList) {
-    let lHtml = `<div class="player-item">
-      <span>⭐ Текущий: <b>Ур. ${curLvl} — ${lvlInfo.current.title}</b></span>
-      <span class="badge badge-civil">Открыто</span>
-    </div>`;
-    if (lvlInfo.next) {
-      lHtml += `<div class="player-item" style="opacity:0.75;">
-        <span>🔒 Следующий: <b>Ур. ${lvlInfo.next.level} — ${lvlInfo.next.title}</b></span>
-        <span class="badge">${lvlInfo.next.xp} XP</span>
-      </div>`;
+  // Блок VIP-эксклюзивов (показывается только обладателям VIP)
+  const vipArea = document.getElementById("vip-exclusives-area");
+  if (vipArea) {
+    vipArea.classList.toggle("hidden", !vip);
+    if (vip) {
+      renderVipExclusives();
     }
-    lvlList.innerHTML = lHtml;
   }
 
-  // Цвета текста ника
-  const colorsEl = document.getElementById("profile-active-colors");
-  if (colorsEl) {
-    colorsEl.innerHTML = NICK_COLOR_OPTIONS.map(c => {
-      const unlocked = c.vip ? vip : (curLvl >= c.reqLevel);
-      const selected = userProfile.activeColor === c.id;
-      const lockText = unlocked ? "" : ` (Ур.${c.reqLevel})`;
-      return `<div class="pill${selected ? " selected" : ""}" style="opacity:${unlocked ? "1" : "0.45"};"
-        onclick="equipCustomization('activeColor', '${c.id}', ${unlocked})">
-        <span class="${c.id}">${c.label}${lockText}</span>
-      </div>`;
-    }).join("");
+  // Собираем ТОЛЬКО уже открытые награды игрока (без простыни из 50 кнопок!)
+  const unlockedColors = [{ id: "", label: "Стандарт" }];
+  const unlockedFrames = [{ id: "", label: "Без рамки" }];
+  const unlockedTexts = [{ id: "", label: "Стандартный" }];
+
+  if (!vip && Date.now() < (Number(userProfile.tempFrameUntil) || 0)) {
+    unlockedFrames.push({ id: "frame-vip-neon", label: "⚡ Неон (24ч)" });
   }
 
-  // Рамки профиля и лобби
-  const framesEl = document.getElementById("profile-active-frames");
-  if (framesEl) {
-    framesEl.innerHTML = FRAME_OPTIONS.map(f => {
-      const hasTemp = f.id === "frame-vip-neon" && Number(userProfile.tempFrameUntil || 0) > Date.now();
-      const unlocked = f.vip ? (vip || hasTemp) : (curLvl >= f.reqLevel);
-      const selected = effFrame === f.id;
-      const lockText = unlocked ? "" : ` (Ур.${f.reqLevel})`;
-      return `<div class="pill${selected ? " selected" : ""}" style="opacity:${unlocked ? "1" : "0.45"};"
-        onclick="equipCustomization('activeFrame', '${f.id}', ${unlocked})">
-        ${f.label}${lockText}
-      </div>`;
-    }).join("");
+  for (let l = 1; l <= cur.lvl; l++) {
+    const info = LEVELS[l];
+    const picked = choices["lvl_" + l];
+    if (picked === "color") unlockedColors.push({ id: "nick-lvl-" + l, label: info.colorName + " (Ур." + l + ")" });
+    if (picked === "frame") unlockedFrames.push({ id: "frame-lvl-" + l, label: info.frameName + " (Ур." + l + ")" });
+    if (picked === "text") unlockedTexts.push({ id: "text-lvl-" + l, label: info.textName + " (Ур." + l + ")" });
   }
 
-  // Цвета текста интерфейса
-  const textsEl = document.getElementById("profile-active-texts");
-  if (textsEl) {
-    textsEl.innerHTML = TEXT_COLOR_OPTIONS.map(t => {
-      const unlocked = t.vip ? vip : (curLvl >= t.reqLevel);
-      const selected = userProfile.activeText === t.id;
-      const lockText = unlocked ? "" : ` (Ур.${t.reqLevel})`;
-      return `<div class="pill${selected ? " selected" : ""}" style="opacity:${unlocked ? "1" : "0.45"};"
-        onclick="equipCustomization('activeText', '${t.id}', ${unlocked})">
-        ${t.label}${lockText}
-      </div>`;
-    }).join("");
-  }
+  renderStylePills("profile-active-colors", unlockedColors, userProfile.activeColor || "", "activeColor");
+  renderStylePills("profile-active-frames", unlockedFrames, getEffectiveFrame(), "activeFrame");
+  renderStylePills("profile-active-texts", unlockedTexts, userProfile.activeText || "", "activeText");
 
   // Значки возле ника
-  const badgesEl = document.getElementById("profile-badges-grid");
-  if (badgesEl) {
-    badgesEl.innerHTML = BADGE_OPTIONS.map(b => {
-      const unlocked = b.vip ? vip : (curLvl >= b.reqLevel);
-      const selected = userProfile.activeBadge === b.id;
-      const lockText = unlocked ? "" : ` (${b.reqLevel}ур)`;
-      return `<div class="pill${selected ? " selected" : ""}" style="opacity:${unlocked ? "1" : "0.45"};"
-        onclick="equipCustomization('activeBadge', '${b.id}', ${unlocked})">
-        ${b.label}${lockText}
-      </div>`;
-    }).join("");
+  const badgesGrid = document.getElementById("profile-badges-grid");
+  if (badgesGrid) {
+    badgesGrid.innerHTML = "";
+    BADGES_CATALOG.forEach(b => {
+      const unlocked = b.vipOnly ? vip : (cur.lvl >= b.reqLvl);
+      const pill = document.createElement("div");
+      const isSelected = (userProfile.activeBadge || "") === b.id;
+      pill.className = "pill" + (isSelected ? " selected" : "") + (!unlocked ? " locked" : "");
+      pill.textContent = (b.icon ? b.icon + " " : "") + b.name + (!unlocked && b.vipOnly ? " (VIP)" : "");
+      pill.onclick = () => {
+        if (!unlocked) {
+          if (b.vipOnly) openVipShop();
+          else alert("Откроется на Ур. " + b.reqLvl + "!");
+          return;
+        }
+        triggerHaptic("light");
+        playSfx("click");
+        db.ref("users/" + myId + "/activeBadge").set(b.id);
+      };
+      badgesGrid.appendChild(pill);
+    });
   }
 
-  // Выбор 5-й VIP-реакции
-  const vipReactEl = document.getElementById("vip-reactions-grid");
-  if (vipReactEl) {
-    vipReactEl.innerHTML = VIP_EXTRA_REACTIONS.map(em => {
-      const selected = (userProfile.vipReaction || "🔥") === em;
-      return `<div class="pill${selected ? " selected" : ""}" style="opacity:${vip ? "1" : "0.45"};"
-        onclick="selectVipReaction('${em}')">
-        5-я реакция: ${em}
-      </div>`;
-    }).join("");
+  // Прогресс уровней 1–10 с выбором 1 из 3 наград при достижении уровня
+  const lvlsList = document.getElementById("profile-levels-list");
+  if (lvlsList) {
+    lvlsList.innerHTML = "";
+    for (let i = 1; i <= 10; i++) {
+      const info = LEVELS[i];
+      const reached = cur.lvl >= i;
+      const picked = choices["lvl_" + i];
+
+      const item = document.createElement("div");
+      item.className = "player-item";
+      item.style.flexDirection = "column";
+      item.style.alignItems = "stretch";
+      item.style.gap = "6px";
+
+      const topRow = document.createElement("div");
+      topRow.style.cssText = "display:flex; justify-content:space-between; align-items:center;";
+      const leftTxt = document.createElement("span");
+      leftTxt.style.fontWeight = "700";
+      leftTxt.textContent = (reached ? "✅ " : "🔒 ") + "Ур. " + i + " — " + info.title;
+      const rightXp = document.createElement("span");
+      rightXp.className = "badge";
+      rightXp.textContent = info.xp + " XP";
+      topRow.appendChild(leftTxt);
+      topRow.appendChild(rightXp);
+      item.appendChild(topRow);
+
+      if (reached && !picked) {
+        const subHint = document.createElement("div");
+        subHint.style.cssText = "font-size:12px; color:#fde047; font-weight:600;";
+        subHint.textContent = "🎁 Выбери 1 награду за уровень:";
+        item.appendChild(subHint);
+
+        const btnRow = document.createElement("div");
+        btnRow.className = "pill-group-3";
+        [
+          { key: "color", label: "🎨 Ник: " + info.colorName },
+          { key: "frame", label: "🖼️ Рамка: " + info.frameName },
+          { key: "text", label: "✍️ Текст: " + info.textName }
+        ].forEach(opt => {
+          const cBtn = document.createElement("div");
+          cBtn.className = "pill";
+          cBtn.textContent = opt.label;
+          cBtn.onclick = () => chooseLevelReward(i, opt.key);
+          btnRow.appendChild(cBtn);
+        });
+        item.appendChild(btnRow);
+      } else if (reached && picked) {
+        const chosenTxt = document.createElement("div");
+        chosenTxt.style.cssText = "font-size:12px; color:var(--hint);";
+        const mapLabel = {
+          color: "🎨 Открыт цвет ника «" + info.colorName + "»",
+          frame: "🖼️ Открыта рамка «" + info.frameName + "»",
+          text: "✍️ Открыт цвет текста «" + info.textName + "»"
+        };
+        chosenTxt.textContent = mapLabel[picked] || "Награда получена";
+        item.appendChild(chosenTxt);
+      }
+
+      lvlsList.appendChild(item);
+    }
   }
 
   updateBonusButtonState();
 }
 
-function equipCustomization(field, value, isUnlocked) {
-  if (!isUnlocked) {
-    triggerHaptic("error");
-    alert("Эта награда откроется на более высоком уровне или с VIP-статусом!");
-    return;
+function renderVipExclusives() {
+  // 5 VIP-градиентов ника
+  const nGrid = document.getElementById("vip-nicks-grid");
+  if (nGrid) {
+    nGrid.innerHTML = "";
+    VIP_NICK_STYLES.forEach(s => {
+      const p = document.createElement("div");
+      p.className = "pill" + ((userProfile.activeColor || "") === s.id ? " selected" : "");
+      p.innerHTML = "<span class='" + s.id + "'>" + s.name + "</span>";
+      p.onclick = () => {
+        triggerHaptic("light");
+        playSfx("click");
+        db.ref("users/" + myId + "/activeColor").set(s.id);
+      };
+      nGrid.appendChild(p);
+    });
   }
-  triggerHaptic("light");
-  playSfx("click");
-  db.ref("users/" + myId + "/" + field).set(value);
+
+  // 5 VIP-рамок
+  const fGrid = document.getElementById("vip-frames-grid");
+  if (fGrid) {
+    fGrid.innerHTML = "";
+    VIP_FRAME_STYLES.forEach(s => {
+      const p = document.createElement("div");
+      p.className = "pill" + (getEffectiveFrame() === s.id ? " selected" : "");
+      p.textContent = s.name;
+      p.onclick = () => {
+        triggerHaptic("light");
+        playSfx("click");
+        db.ref("users/" + myId + "/activeFrame").set(s.id);
+      };
+      fGrid.appendChild(p);
+    });
+  }
+
+  // 2 VIP-цвета текста
+  const tGrid = document.getElementById("vip-texts-grid");
+  if (tGrid) {
+    tGrid.innerHTML = "";
+    VIP_TEXT_STYLES.forEach(s => {
+      const p = document.createElement("div");
+      p.className = "pill" + ((userProfile.activeText || "") === s.id ? " selected" : "");
+      p.textContent = s.name;
+      p.onclick = () => {
+        triggerHaptic("light");
+        playSfx("click");
+        db.ref("users/" + myId + "/activeText").set(s.id);
+      };
+      tGrid.appendChild(p);
+    });
+  }
+
+  // 5-я VIP-реакция
+  const rGrid = document.getElementById("vip-reactions-grid");
+  if (rGrid) {
+    rGrid.innerHTML = "";
+    const curReact = userProfile.vipReaction || "🔥";
+    VIP_FIFTH_REACTIONS.forEach(em => {
+      const p = document.createElement("div");
+      p.className = "pill" + (curReact === em ? " selected" : "");
+      p.textContent = "Реакция: " + em;
+      p.onclick = () => {
+        triggerHaptic("light");
+        playSfx("click");
+        db.ref("users/" + myId + "/vipReaction").set(em);
+      };
+      rGrid.appendChild(p);
+    });
+  }
 }
 
-function selectVipReaction(emoji) {
-  if (!isUserVip()) {
-    triggerHaptic("error");
-    openVipShop();
-    return;
-  }
-  triggerHaptic("light");
-  playSfx("click");
-  db.ref("users/" + myId + "/vipReaction").set(emoji);
+function renderStylePills(containerId, items, currentVal, dbField) {
+  const el = document.getElementById(containerId);
+  if (!el) return;
+  el.innerHTML = "";
+  items.forEach(item => {
+    const pill = document.createElement("div");
+    pill.className = "pill" + (currentVal === item.id ? " selected" : "");
+    pill.textContent = item.label;
+    pill.onclick = () => {
+      triggerHaptic("light");
+      playSfx("click");
+      db.ref("users/" + myId + "/" + dbField).set(item.id);
+    };
+    el.appendChild(pill);
+  });
+}
+
+function chooseLevelReward(lvlNum, type) {
+  triggerHaptic("success");
+  playSfx("win");
+  const upd = {};
+  upd["levelChoices/lvl_" + lvlNum] = type;
+  if (type === "color") upd.activeColor = "nick-lvl-" + lvlNum;
+  if (type === "frame") upd.activeFrame = "frame-lvl-" + lvlNum;
+  if (type === "text") upd.activeText = "text-lvl-" + lvlNum;
+  db.ref("users/" + myId).update(upd);
 }
 
 // ============================================================================
-// БОНУС С РЕКЛАМОЙ ADSGRAM (BLOCK ID: 67146) И ПОКУПКА VIP ЗА TELEGRAM STARS
+// ЕЖЕДНЕВНЫЙ БОНУС + РЕКЛАМА ADSGRAM (BLOCK ID: 67146)
 // ============================================================================
+
+function startBonusCountdownLoop() {
+  if (bonusTimerInterval) clearInterval(bonusTimerInterval);
+  bonusTimerInterval = setInterval(updateBonusButtonState, 15000);
+}
+
 function updateBonusButtonState() {
   const btn = document.getElementById("btn-claim-bonus");
   if (!btn) return;
   const lastB = Number(userProfile.lastBonusAt) || 0;
   const cooldownMs = 24 * 60 * 60 * 1000;
-  const leftMs = cooldownMs - (Date.now() - lastB);
+  const diff = Date.now() - lastB;
   const vip = isUserVip();
 
-  if (leftMs <= 0) {
+  if (diff >= cooldownMs) {
     btn.disabled = false;
     btn.textContent = vip
-      ? "👑 Ежедневный VIP-бонус: +100 XP"
+      ? "👑 Ежедневный VIP-бонус: +100 XP (без рекламы)"
       : "🎬 Бонус: +50 XP + Неон-рамка на 24ч";
   } else {
     btn.disabled = true;
-    const hrs = Math.floor(leftMs / (60 * 60 * 1000));
-    const mins = Math.floor((leftMs % (60 * 60 * 1000)) / (60 * 1000));
-    btn.textContent = `⏳ Бонус через ${hrs} ч. ${mins} мин.`;
+    const remMs = cooldownMs - diff;
+    const hrs = Math.floor(remMs / (60 * 60 * 1000));
+    const mins = Math.floor((remMs % (60 * 60 * 1000)) / (60 * 1000));
+    btn.textContent = "⏳ Бонус через " + hrs + " ч. " + mins + " мин.";
   }
 }
 
@@ -729,10 +546,7 @@ function giveBonusReward() {
   const vip = isUserVip();
   const rewardXp = vip ? 100 : 50;
   const newXp = (Number(userProfile.xp) || 0) + rewardXp;
-  const upd = {
-    xp: newXp,
-    lastBonusAt: Date.now()
-  };
+  const upd = { xp: newXp, lastBonusAt: Date.now() };
   if (!vip) {
     upd.tempFrameUntil = Date.now() + 24 * 60 * 60 * 1000;
     upd.activeFrame = "frame-vip-neon";
@@ -753,20 +567,28 @@ function claimProfileBonus() {
   }
 
   if (window.Adsgram) {
-    try {
-      const AdController = window.Adsgram.init({ blockId: ADSGRAM_BLOCK_ID });
-      AdController.show().then(() => {
-        giveBonusReward();
-      }).catch(() => {
-        alert("Реклама не досмотрена до конца или пока нет доступных роликов. Попробуй через минуту!");
-      });
-    } catch (e) {
+    const AdController = window.Adsgram.init({ blockId: ADSGRAM_BLOCK_ID });
+    AdController.show().then(() => {
       giveBonusReward();
-    }
+    }).catch(() => {
+      alert("Реклама не досмотрена до конца или пока нет доступных роликов. Попробуй через минуту!");
+    });
   } else {
     giveBonusReward();
   }
 }
+
+function addPlayerXp(amount) {
+  if (!amount || amount <= 0) return;
+  const mult = isUserVip() ? 1.5 : 1;
+  const gained = Math.round(amount * mult);
+  const newXp = (Number(userProfile.xp) || 0) + gained;
+  db.ref("users/" + myId + "/xp").set(newXp);
+}
+
+// ============================================================================
+// ПОКУПКА VIP ЗА TELEGRAM STARS (ЧЕРЕЗ CLOUDFLARE WORKER)
+// ============================================================================
 
 function openVipShop() {
   triggerHaptic("light");
@@ -782,100 +604,296 @@ function buyVipStars(planId) {
   triggerHaptic("medium");
   playSfx("click");
 
-  fetch(STARS_WORKER_URL, {
+  if (!tg || !tg.openInvoice) {
+    alert("Оплата Telegram Stars работает только внутри приложения Telegram!");
+    return;
+  }
+
+  fetch(STARS_WORKER_URL + "/create-invoice", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ userId: myId, planId: planId })
   })
     .then(res => res.json())
     .then(data => {
-      if (!data || !data.invoiceUrl) {
-        alert("Не удалось создать счёт. Проверь подключение воркера или попробуй позже.");
+      if (!data || !data.invoiceLink) {
+        alert("Не удалось создать счёт. Проверь настройки воркера.");
         return;
       }
-      if (tg && tg.openInvoice) {
-        tg.openInvoice(data.invoiceUrl, status => {
-          if (status === "paid") {
-            triggerHaptic("success");
-            playSfx("win");
-            toggleVipShopModal(false);
-            alert("🎉 Оплата прошла успешно! Статус VIP активирован.");
-          }
-        });
-      } else {
-        window.open(data.invoiceUrl, "_blank");
-      }
+      tg.openInvoice(data.invoiceLink, status => {
+        if (status === "paid") {
+          triggerHaptic("success");
+          playSfx("win");
+          toggleVipShopModal(false);
+          alert("🎉 Оплата прошла успешно! VIP-статус активирован.");
+        }
+      });
     })
     .catch(() => {
-      alert("Ошибка соединения с сервером оплаты Telegram Stars.");
+      alert("Ошибка соединения с сервером оплаты. Попробуй позже.");
     });
 }
 
 // ============================================================================
-// ОБРАТНАЯ СВЯЗЬ (РАЗДЕЛЬНЫЙ ВЫБОР: ИДЕЯ / БАГ)
+// ОТКРЫТЫЕ КОМНАТЫ НА ГЛАВНОМ ЭКРАНЕ
 // ============================================================================
+
+function manualRefreshPublicRooms() {
+  triggerHaptic("light");
+  playSfx("click");
+  loadPublicRooms();
+}
+
+function loadPublicRooms() {
+  db.ref("rooms").orderByChild("isPublic").equalTo(true).limitToLast(15).on("value", snap => {
+    const listEl = document.getElementById("public-rooms-list");
+    const countEl = document.getElementById("public-rooms-count");
+    if (!listEl || !countEl) return;
+
+    const now = Date.now();
+    const rooms = [];
+    snap.forEach(child => {
+      const r = child.val();
+      if (!r || r.status !== "lobby") return;
+      const pls = Object.values(r.players || {});
+      if (pls.length === 0) return;
+      const lastAct = Number(r.lastActivity) || 0;
+      if (lastAct > 0 && now - lastAct > 15 * 60 * 1000) return;
+      const maxP = (r.settings && r.settings.vipRoom) ? 12 : 10;
+      if (pls.length >= maxP) return;
+      rooms.push(r);
+    });
+
+    countEl.textContent = rooms.length;
+    listEl.innerHTML = "";
+
+    if (!rooms.length) {
+      const empty = document.createElement("div");
+      empty.className = "sub";
+      empty.textContent = "Пока нет открытых комнат — создай свою первым!";
+      listEl.appendChild(empty);
+      return;
+    }
+
+    rooms.forEach(r => {
+      const pls = Object.values(r.players || {});
+      const maxP = (r.settings && r.settings.vipRoom) ? 12 : 10;
+      const hostPl = r.players && r.players[r.host];
+      const hostName = hostPl ? hostPl.name : "Хост";
+
+      const row = document.createElement("div");
+      row.className = "player-item";
+
+      const left = document.createElement("div");
+      const title = document.createElement("div");
+      title.style.fontWeight = "700";
+      title.textContent = ((r.settings && r.settings.vipRoom) ? "👑 " : "") + "Комната #" + r.code + " • " + pls.length + "/" + maxP + " чел.";
+      const sub = document.createElement("div");
+      sub.style.cssText = "font-size:12px; color:var(--hint);";
+      sub.textContent = "Хост: " + hostName;
+      left.appendChild(title);
+      left.appendChild(sub);
+
+      const joinBtn = document.createElement("button");
+      joinBtn.className = "btn-sm";
+      joinBtn.textContent = "Войти";
+      joinBtn.onclick = () => {
+        document.getElementById("input-code").value = r.code;
+        joinRoom(false);
+      };
+
+      row.appendChild(left);
+      row.appendChild(joinBtn);
+      listEl.appendChild(row);
+    });
+  });
+}
+
+// ============================================================================
+// НОВОГОДНЯЯ ТЕМА, ЗВУКИ И ФОНОВАЯ МУЗЫКА (WEB AUDIO API)
+// ============================================================================
+
+function toggleNewYearTheme() {
+  nyThemeEnabled = !nyThemeEnabled;
+  localStorage.setItem("larper_ny", nyThemeEnabled ? "1" : "0");
+  applyNewYearTheme();
+  triggerHaptic("light");
+}
+
+function applyNewYearTheme() {
+  document.body.classList.toggle("theme-newyear", nyThemeEnabled);
+  const snow = document.getElementById("snow-layer");
+  if (snow) snow.classList.toggle("hidden", !nyThemeEnabled);
+  const btn = document.getElementById("btn-toggle-ny");
+  if (btn) {
+    btn.textContent = nyThemeEnabled ? "✅ Вкл" : "❌ Выкл";
+    btn.className = nyThemeEnabled ? "btn-sm btn-success" : "btn-sm btn-sec";
+  }
+}
+
+function ensureAudioContext() {
+  if (!audioCtx) {
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (Ctx) audioCtx = new Ctx();
+  }
+  if (audioCtx && audioCtx.state === "suspended") {
+    audioCtx.resume();
+  }
+}
+
+function toggleSoundSetting() {
+  soundEnabled = !soundEnabled;
+  localStorage.setItem("larper_sound", soundEnabled ? "1" : "0");
+  updateSoundButton();
+  if (soundEnabled) {
+    ensureAudioContext();
+    playSfx("click");
+  }
+}
+
+function updateSoundButton() {
+  const btn = document.getElementById("btn-toggle-sound");
+  if (!btn) return;
+  btn.textContent = soundEnabled ? "✅ Вкл" : "❌ Выкл";
+  btn.className = soundEnabled ? "btn-sm btn-success" : "btn-sm btn-sec";
+}
+
+function toggleMusicSetting() {
+  musicEnabled = !musicEnabled;
+  localStorage.setItem("larper_music", musicEnabled ? "1" : "0");
+  updateMusicButton();
+  if (musicEnabled) {
+    startAmbientMusic();
+  } else {
+    stopAmbientMusic();
+  }
+}
+
+function updateMusicButton() {
+  const btn = document.getElementById("btn-toggle-music");
+  if (!btn) return;
+  btn.textContent = musicEnabled ? "✅ Вкл" : "❌ Выкл";
+  btn.className = musicEnabled ? "btn-sm btn-success" : "btn-sm btn-sec";
+}
+
+function startAmbientMusic() {
+  stopAmbientMusic();
+  ensureAudioContext();
+  if (!audioCtx) return;
+  const notes = [261.63, 329.63, 392.0, 493.88, 392.0, 329.63];
+  let idx = 0;
+  musicInterval = setInterval(() => {
+    if (!musicEnabled || !audioCtx) return;
+    try {
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = "sine";
+      osc.frequency.value = notes[idx % notes.length];
+      gain.gain.setValueAtTime(0.015, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.0005, audioCtx.currentTime + 1.1);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start();
+      osc.stop(audioCtx.currentTime + 1.15);
+      idx++;
+    } catch (e) {}
+  }, 1300);
+}
+
+function stopAmbientMusic() {
+  if (musicInterval) {
+    clearInterval(musicInterval);
+    musicInterval = null;
+  }
+}
+
+function playSfx(type) {
+  if (!soundEnabled) return;
+  try {
+    ensureAudioContext();
+    if (!audioCtx) return;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    const now = audioCtx.currentTime;
+
+    if (type === "click") {
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(520, now);
+      gain.gain.setValueAtTime(0.04, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
+      osc.start(now);
+      osc.stop(now + 0.08);
+    } else if (type === "turn") {
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(660, now);
+      osc.frequency.setValueAtTime(880, now + 0.09);
+      gain.gain.setValueAtTime(0.06, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+      osc.start(now);
+      osc.stop(now + 0.24);
+    } else if (type === "win") {
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(523.25, now);
+      osc.frequency.setValueAtTime(659.25, now + 0.1);
+      osc.frequency.setValueAtTime(783.99, now + 0.2);
+      gain.gain.setValueAtTime(0.07, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.4);
+      osc.start(now);
+      osc.stop(now + 0.42);
+    }
+  } catch (e) {}
+}
+
+// ============================================================================
+// ОБРАТНАЯ СВЯЗЬ (ИДЕИ / БАГИ) И АДМИН-ПАНЕЛЬ
+// ============================================================================
+
 function toggleFeedbackModal(show) {
   if (show) {
     triggerHaptic("light");
-    playSfx("click");
-    selectFeedbackType("idea");
-    const st = document.getElementById("fb-status");
-    if (st) st.classList.add("hidden");
+    document.getElementById("fb-status").classList.add("hidden");
   }
   document.getElementById("modal-feedback").classList.toggle("hidden", !show);
 }
 
 function selectFeedbackType(type) {
-  currentFeedbackType = type === "bug" ? "bug" : "idea";
-  const pIdea = document.getElementById("fb-type-idea");
-  const pBug = document.getElementById("fb-type-bug");
-  if (pIdea) pIdea.classList.toggle("selected", currentFeedbackType === "idea");
-  if (pBug) pBug.classList.toggle("selected", currentFeedbackType === "bug");
+  feedbackType = type;
+  document.getElementById("fb-type-idea").classList.toggle("selected", type === "idea");
+  document.getElementById("fb-type-bug").classList.toggle("selected", type === "bug");
 }
 
 function submitFeedback() {
   const inp = document.getElementById("input-feedback");
-  const text = (inp && inp.value.trim()) || "";
-  if (text.length < 3) {
-    alert("Напиши хотя бы пару слов!");
+  const st = document.getElementById("fb-status");
+  const text = inp.value.trim();
+  if (text.length < 4) {
+    st.textContent = "Напиши хотя бы пару слов!";
+    st.classList.remove("hidden");
     return;
   }
-  const nickInp = document.getElementById("input-nick");
-  const nick = (nickInp && nickInp.value.trim()) || "Игрок";
 
-  triggerHaptic("success");
-  playSfx("click");
-
-  const ref = db.ref("feedback").push();
-  ref.set({
-    id: ref.key,
-    uid: myId,
-    nick: nick,
-    type: currentFeedbackType,
+  db.ref("feedback").push({
+    userId: myId,
+    nick: getNick(),
+    type: feedbackType,
     text: text,
-    rewarded: false,
-    ts: Date.now()
+    at: Date.now()
   }).then(() => {
     inp.value = "";
-    const st = document.getElementById("fb-status");
-    if (st) {
-      st.textContent = "✅ Спасибо! Сообщение отправлено разработчику.";
-      st.classList.remove("hidden");
-    }
+    st.textContent = "✅ Спасибо! Сообщение отправлено разработчику.";
+    st.classList.remove("hidden");
+    triggerHaptic("success");
     setTimeout(() => toggleFeedbackModal(false), 1200);
   });
 }
 
-// ============================================================================
-// АДМИН-ПАНЕЛЬ (РАДАР КОМНАТ, ОТЗЫВЫ С ВЫДАЧЕЙ VIP, ИНСТРУМЕНТЫ)
-// ============================================================================
 function toggleAdminModal(show) {
-  if (!isAdmin) return;
+  if (myId !== ADMIN_TG_ID) return;
   if (show) {
     triggerHaptic("medium");
-    playSfx("click");
-    loadAdminRadar();
-    loadAdminFeedback();
+    loadAdminData();
   }
   document.getElementById("modal-admin").classList.toggle("hidden", !show);
 }
@@ -886,210 +904,147 @@ function switchAdminTab(tab) {
     document.getElementById("admin-tab-" + t).classList.toggle("selected", t === tab);
     document.getElementById("admin-pane-" + t).classList.toggle("hidden", t !== tab);
   });
-  if (tab === "radar") loadAdminRadar();
-  if (tab === "fb") loadAdminFeedback();
 }
 
-function loadAdminRadar() {
-  if (!isAdmin) return;
-  db.ref("rooms").once("value").then(snap => {
-    const rooms = snap.val() || {};
-    const listEl = document.getElementById("admin-rooms-list");
-    const keys = Object.keys(rooms);
-    let totalOnline = 0;
-    let html = "";
+function loadAdminData() {
+  if (myId !== ADMIN_TG_ID) return;
 
-    keys.forEach(code => {
-      const r = rooms[code];
-      const pCount = r && r.players ? Object.keys(r.players).length : 0;
-      totalOnline += pCount;
-      const stLabel = r.status === "lobby" ? "Лобби" : "В игре";
-      html += `<div class="player-item">
-        <div>
-          <b>#${code}</b> • ${stLabel} (${pCount} чел.)
-          <div style="font-size:11px; color:var(--hint);">Хост: ${r.host || "—"}</div>
-        </div>
-        <button class="btn-kick" onclick="adminCloseRoom('${code}')">Закрыть</button>
-      </div>`;
-    });
-
-    document.getElementById("admin-online-badge").textContent = "Онлайн: " + totalOnline;
-    listEl.innerHTML = html || `<div class="sub">Активных комнат сейчас нет.</div>`;
+  db.ref("presence").once("value").then(snap => {
+    const badge = document.getElementById("admin-online-badge");
+    if (badge) badge.textContent = "Онлайн: " + snap.numChildren();
   });
-}
 
-function adminCloseRoom(code) {
-  if (!isAdmin) return;
-  db.ref("rooms/" + code).remove().then(() => loadAdminRadar());
+  db.ref("rooms").once("value").then(snap => {
+    const list = document.getElementById("admin-rooms-list");
+    if (!list) return;
+    list.innerHTML = "";
+    if (!snap.exists()) {
+      list.innerHTML = "<div class='sub'>Активных комнат нет</div>";
+      return;
+    }
+    snap.forEach(ch => {
+      const r = ch.val();
+      const pls = Object.values(r.players || {});
+      const row = document.createElement("div");
+      row.className = "player-item";
+      const info = document.createElement("span");
+      info.textContent = "#" + r.code + " (" + r.status + ") • " + pls.length + " чел.";
+      const delBtn = document.createElement("button");
+      delBtn.className = "btn-kick";
+      delBtn.textContent = "Закрыть";
+      delBtn.onclick = () => {
+        db.ref("rooms/" + r.code).remove().then(() => loadAdminData());
+      };
+      row.appendChild(info);
+      row.appendChild(delBtn);
+      list.appendChild(row);
+    });
+  });
+
+  db.ref("feedback").limitToLast(20).once("value").then(snap => {
+    const list = document.getElementById("admin-fb-list");
+    if (!list) return;
+    list.innerHTML = "";
+    if (!snap.exists()) {
+      list.innerHTML = "<div class='sub'>Отзывов пока нет</div>";
+      return;
+    }
+    const items = [];
+    snap.forEach(ch => { items.push({ key: ch.key, val: ch.val() }); });
+    items.reverse().forEach(({ key, val }) => {
+      const box = document.createElement("div");
+      box.className = "feed-msg";
+      const head = document.createElement("div");
+      head.className = "feed-head";
+      head.textContent = (val.type === "bug" ? "🐞 Баг" : "💡 Идея") + " от " + (val.nick || "Игрок") + " (" + val.userId + ")";
+      const body = document.createElement("div");
+      body.style.cssText = "font-size:13px; margin:4px 0 8px;";
+      body.textContent = val.text;
+
+      const actions = document.createElement("div");
+      actions.className = "row";
+      const giftBtn = document.createElement("button");
+      giftBtn.className = "btn-sm btn-success";
+      giftBtn.textContent = "🎁 VIP 7д";
+      giftBtn.onclick = () => {
+        const until = Date.now() + 7 * 24 * 60 * 60 * 1000;
+        db.ref("users/" + val.userId + "/vipUntil").set(until).then(() => alert("VIP на 7 дней выдан игроку " + val.userId));
+      };
+      const delBtn = document.createElement("button");
+      delBtn.className = "btn-sm btn-sec";
+      delBtn.textContent = "Удалить";
+      delBtn.onclick = () => {
+        db.ref("feedback/" + key).remove().then(() => loadAdminData());
+      };
+      actions.appendChild(giftBtn);
+      actions.appendChild(delBtn);
+
+      box.appendChild(head);
+      box.appendChild(body);
+      box.appendChild(actions);
+      list.appendChild(box);
+    });
+  });
 }
 
 function adminCleanDeadRooms() {
-  if (!isAdmin) return;
+  if (myId !== ADMIN_TG_ID) return;
+  const now = Date.now();
   db.ref("rooms").once("value").then(snap => {
-    const rooms = snap.val() || {};
     const updates = {};
-    const now = Date.now();
-    Object.keys(rooms).forEach(code => {
-      const r = rooms[code];
-      const pCount = r && r.players ? Object.keys(r.players).length : 0;
-      const ageMs = now - (Number(r.lastActivity) || 0);
-      if (pCount === 0 || ageMs > 2 * 60 * 60 * 1000) {
-        updates[code] = null;
+    snap.forEach(ch => {
+      const r = ch.val();
+      const pls = Object.values(r.players || {});
+      const lastAct = Number(r.lastActivity) || 0;
+      if (pls.length === 0 || (lastAct > 0 && now - lastAct > 30 * 60 * 1000)) {
+        updates[ch.key] = null;
       }
     });
     db.ref("rooms").update(updates).then(() => {
-      alert("Зависшие и пустые комнаты очищены!");
-      loadAdminRadar();
+      alert("Очищено комнат: " + Object.keys(updates).length);
+      loadAdminData();
     });
   });
 }
 
-function loadAdminFeedback() {
-  if (!isAdmin) return;
-  db.ref("feedback").limitToLast(25).once("value").then(snap => {
-    const raw = snap.val() || {};
-    const items = Object.values(raw).sort((a, b) => (b.ts || 0) - (a.ts || 0));
-    const listEl = document.getElementById("admin-fb-list");
-
-    if (items.length === 0) {
-      listEl.innerHTML = `<div class="sub">Отзывов и баг-репортов пока нет.</div>`;
-      return;
-    }
-
-    listEl.innerHTML = items.map(item => {
-      const tag = item.type === "bug" ? "🐞 Баг" : "💡 Идея";
-      const safeText = String(item.text || "").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-      const rewardBtn = item.rewarded
-        ? `<span class="badge badge-civil">🎁 VIP выдан</span>`
-        : `<button class="btn-sm btn-success" onclick="adminRewardFeedback('${item.id}', '${item.uid}')">🎁 VIP 7д</button>`;
-      return `<div class="feed-msg">
-        <div class="feed-head">
-          <span><b>${tag}</b> • ${item.nick || "Игрок"} (${item.uid})</span>
-          <button class="btn-kick" onclick="adminDeleteFeedback('${item.id}')">✕</button>
-        </div>
-        <div class="feed-text" style="font-size:13px; margin-bottom:6px;">${safeText}</div>
-        <div>${rewardBtn}</div>
-      </div>`;
-    }).join("");
-  });
-}
-
-function adminRewardFeedback(fbId, targetUid) {
-  if (!isAdmin || !targetUid) return;
-  const vipEnd = Date.now() + 7 * 24 * 60 * 60 * 1000;
-  db.ref("users/" + targetUid + "/vipUntil").set(vipEnd);
-  db.ref("feedback/" + fbId + "/rewarded").set(true).then(() => {
-    alert("Игроку выдан VIP на 7 дней за полезный отзыв!");
-    loadAdminFeedback();
-  });
-}
-
-function adminDeleteFeedback(fbId) {
-  if (!isAdmin) return;
-  db.ref("feedback/" + fbId).remove().then(() => loadAdminFeedback());
-}
-
 function adminSetAnnouncement() {
-  if (!isAdmin) return;
-  const val = document.getElementById("admin-announce-input").value.trim();
-  db.ref("config/announcement").set(val || null).then(() => {
-    alert(val ? "Объявление опубликовано!" : "Объявление убрано!");
-  });
+  if (myId !== ADMIN_TG_ID) return;
+  const txt = document.getElementById("admin-announce-input").value.trim();
+  db.ref("config/announcement").set(txt || null).then(() => alert("Объявление обновлено!"));
 }
 
 function adminGrantVip(days) {
-  if (!isAdmin) return;
+  if (myId !== ADMIN_TG_ID) return;
   const tid = document.getElementById("admin-vip-id").value.trim();
   if (!tid) return;
   const until = days > 0 ? (Date.now() + days * 24 * 60 * 60 * 1000) : 0;
   db.ref("users/" + tid + "/vipUntil").set(until).then(() => {
-    alert(days > 0 ? `VIP на ${days} дн. выдан игроку ${tid}` : `VIP снят с игрока ${tid}`);
+    alert(days > 0 ? "VIP на " + days + " дн. выдан игроку " + tid : "VIP снят с " + tid);
   });
 }
 
 function adminResetXp() {
-  if (!isAdmin) return;
+  if (myId !== ADMIN_TG_ID) return;
   const tid = document.getElementById("admin-reset-id").value.trim();
   if (!tid) return;
   db.ref("users/" + tid).update({
     xp: 0,
     lastBonusAt: 0,
     tempFrameUntil: 0,
+    levelChoices: null,
     activeColor: "",
     activeFrame: "",
     activeText: "",
     activeBadge: ""
-  }).then(() => {
-    alert(`Опыт, награды и таймер бонуса игрока ${tid} полностью сброшены!`);
-  });
+  }).then(() => alert("Опыт, награды и таймер бонуса игрока " + tid + " обнулены!"));
 }
 
-function adminToggleBan(banState) {
-  if (!isAdmin) return;
+function adminToggleBan(banned) {
+  if (myId !== ADMIN_TG_ID) return;
   const tid = document.getElementById("admin-ban-id").value.trim();
   if (!tid) return;
-  db.ref("users/" + tid + "/banned").set(banState).then(() => {
-    alert(banState ? `Игрок ${tid} заблокирован.` : `Игрок ${tid} разблокирован.`);
+  db.ref("users/" + tid + "/banned").set(banned).then(() => {
+    alert(banned ? "Игрок " + tid + " заблокирован!" : "Игрок " + tid + " разблокирован!");
   });
-}
-
-// ============================================================================
-// СПИСОК ОТКРЫТЫХ КОМНАТ НА ГЛАВНОМ ЭКРАНЕ
-// ============================================================================
-function subscribePublicRooms() {
-  db.ref("rooms").on("value", snap => {
-    renderPublicRoomsList(snap.val() || {});
-  });
-}
-
-function manualRefreshPublicRooms() {
-  triggerHaptic("light");
-  playSfx("click");
-  db.ref("rooms").once("value").then(snap => {
-    renderPublicRoomsList(snap.val() || {});
-  });
-}
-
-function renderPublicRoomsList(roomsObj) {
-  const listEl = document.getElementById("public-rooms-list");
-  const countEl = document.getElementById("public-rooms-count");
-  if (!listEl || !countEl) return;
-
-  const openRooms = Object.values(roomsObj).filter(r => {
-    if (!r || r.status !== "lobby") return false;
-    const isPub = r.settings && r.settings.isPublic === true;
-    const pCnt = r.players ? Object.keys(r.players).length : 0;
-    const maxP = (r.settings && r.settings.vipRoom) ? 12 : 10;
-    return isPub && pCnt > 0 && pCnt < maxP;
-  });
-
-  countEl.textContent = openRooms.length;
-  if (openRooms.length === 0) {
-    listEl.innerHTML = `<div class="sub">Пока нет открытых комнат — создай свою первым!</div>`;
-    return;
-  }
-
-  listEl.innerHTML = openRooms.map(r => {
-    const pList = Object.values(r.players || {});
-    const hostPl = r.players && r.players[r.host];
-    const hostName = hostPl ? hostPl.name : "Хост";
-    const maxP = (r.settings && r.settings.vipRoom) ? 12 : 10;
-    const vipTag = (r.settings && r.settings.vipRoom) ? "👑 " : "";
-    return `<div class="player-item">
-      <div>
-        <div><b>${vipTag}Комната #${r.code}</b> • ${pList.length}/${maxP} чел.</div>
-        <div style="font-size:12px; color:var(--hint);">Хост: ${hostName}</div>
-      </div>
-      <button class="btn-sm" onclick="quickJoinPublicRoom('${r.code}')">Войти</button>
-    </div>`;
-  }).join("");
-}
-
-function quickJoinPublicRoom(code) {
-  const inp = document.getElementById("input-code");
-  if (inp) inp.value = code;
-  if (typeof joinRoom === "function") {
-    joinRoom(false);
-  }
 }
 
