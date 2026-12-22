@@ -3,6 +3,79 @@
 // ЛАРПЕР 1.0 — МОДУЛЬ ПРОФИЛЯ, VIP (STARS), ADSGRAM, ЗВУКА И АДМИН-ПАНЕЛИ
 // ============================================================================
 
+const BOT_USERNAME = "Larper_play_bot";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyC13WKtJ90J-gEanvdVjQx68XEn6XOUEWU",
+  authDomain: "larper-3c5e1.firebaseapp.com",
+  databaseURL: "https://larper-3c5e1-default-rtdb.firebaseio.com",
+  projectId: "larper-3c5e1",
+  storageBucket: "larper-3c5e1.firebasestorage.app",
+  messagingSenderId: "402645959784",
+  appId: "1:402645959784:web:ae7c5bd4c42fdd5302e7dd"
+};
+
+if (!firebase.apps.length) {
+  firebase.initializeApp(firebaseConfig);
+}
+const db = firebase.database();
+
+const tg = window.Telegram && window.Telegram.WebApp;
+if (tg) {
+  tg.ready();
+  tg.expand();
+}
+
+let myId = "";
+if (tg && tg.initDataUnsafe && tg.initDataUnsafe.user && tg.initDataUnsafe.user.id) {
+  myId = "tg_" + String(tg.initDataUnsafe.user.id);
+  localStorage.setItem("larper_uid", myId);
+} else {
+  myId = localStorage.getItem("larper_uid");
+  if (!myId) {
+    myId = "guest_" + Math.random().toString(36).substring(2, 10);
+    localStorage.setItem("larper_uid", myId);
+  }
+}
+
+let vibroEnabled = localStorage.getItem("larper_vibro") !== "0";
+
+function toggleVibroSetting() {
+  vibroEnabled = !vibroEnabled;
+  localStorage.setItem("larper_vibro", vibroEnabled ? "1" : "0");
+  const btn = document.getElementById("btn-toggle-vibro");
+  if (btn) {
+    btn.textContent = vibroEnabled ? "✅ Вкл" : "❌ Выкл";
+    btn.className = vibroEnabled ? "btn-sm btn-success" : "btn-sm btn-sec";
+  }
+  if (vibroEnabled) triggerHaptic("medium");
+}
+
+function triggerHaptic(type) {
+  if (!vibroEnabled) return;
+  try {
+    if (tg && tg.HapticFeedback) {
+      if (type === "success" || type === "warning" || type === "error") {
+        tg.HapticFeedback.notificationOccurred(type);
+      } else {
+        tg.HapticFeedback.impactOccurred(type || "light");
+      }
+    } else if (navigator.vibrate) {
+      navigator.vibrate(type === "heavy" ? 60 : 25);
+    }
+  } catch (e) {}
+}
+
+function toggleRulesModal(show) {
+  if (show) triggerHaptic("light");
+  document.getElementById("modal-rules").classList.toggle("hidden", !show);
+}
+
+function toggleSettingsModal(show) {
+  if (show) triggerHaptic("light");
+  document.getElementById("modal-settings").classList.toggle("hidden", !show);
+}
+
 const ADMIN_TG_ID = "tg_5334002062";
 const ADSGRAM_BLOCK_ID = "67146";
 const STARS_WORKER_URL = "https://larper.elisejfrolin.workers.dev";
@@ -301,7 +374,7 @@ function renderProfileModal() {
     }
   }
 
-  // Собираем ТОЛЬКО уже открытые награды игрока (без простыни из 50 кнопок!)
+  // Собираем ТОЛЬКО уже открытые награды игрока
   const unlockedColors = [{ id: "", label: "Стандарт" }];
   const unlockedFrames = [{ id: "", label: "Без рамки" }];
   const unlockedTexts = [{ id: "", label: "Стандартный" }];
