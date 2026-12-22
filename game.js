@@ -728,24 +728,42 @@ function chooseLevelReward(lvlNum, type) {
   if (type === "text") upd["activeText"] = meta.textClass;
   db.ref("users/" + myId).update(upd);
 }
+const ADSGRAM_BLOCK_ID = "67146";
+
+function giveBonusReward() {
+  const vip = isUserVip();
+  const rewardXp = vip ? 100 : 50;
+  const newXp = (Number(userProfile.xp) || 0) + rewardXp;
+  const upd = { xp: newXp, lastBonusAt: Date.now() };
+  if (!vip) {
+    upd.tempFrameUntil = Date.now() + 24 * 60 * 60 * 1000;
+    upd.activeFrame = "frame-vip-neon";
+  }
+  triggerHaptic("success");
+  playSfx("win");
+  db.ref("users/" + myId).update(upd);
+}
 
 function claimProfileBonus() {
   const lastB = Number(userProfile.lastBonusAt) || 0;
   const cooldownMs = 24 * 60 * 60 * 1000;
   if (Date.now() - lastB < cooldownMs) return;
 
-  const vip = isUserVip();
-  const rewardXp = vip ? 100 : 50;
-  const newXp = (Number(userProfile.xp) || 0) + rewardXp;
-  const upd = { xp: newXp, lastBonusAt: Date.now() };
-  if (!vip) {
-    upd.tempFrameUntil = Date.now() + cooldownMs;
-    upd.activeFrame = "frame-vip-neon";
+  if (isUserVip()) {
+    giveBonusReward();
+    return;
   }
 
-  triggerHaptic("success");
-  playSfx("win");
-  db.ref("users/" + myId).update(upd);
+  if (window.Adsgram) {
+    const AdController = window.Adsgram.init({ blockId: ADSGRAM_BLOCK_ID });
+    AdController.show().then(() => {
+      giveBonusReward();
+    }).catch(() => {
+      alert("Реклама не досмотрена до конца или пока нет доступных роликов. Попробуй через минуту!");
+    });
+  } else {
+    giveBonusReward();
+  }
 }
 
 function toggleAdminModal(show) {
