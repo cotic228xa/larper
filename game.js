@@ -82,25 +82,9 @@ let musicTimer = null;
 function applyNewYearTheme() {
   document.body.classList.toggle("theme-newyear", nyThemeEnabled);
   const snowLayer = document.getElementById("snow-layer");
-  if (!snowLayer) return;
-  if (!nyThemeEnabled) {
-    snowLayer.innerHTML = "";
-    return;
-  }
-  if (snowLayer.children.length === 0) {
-    const flakes = ["❄", "❅", "❆", "•"];
-    for (let i = 0; i < 16; i++) {
-      const sp = document.createElement("span");
-      sp.className = "snowflake";
-      sp.textContent = flakes[i % flakes.length];
-      sp.style.left = ((i * 6.3) % 98) + "%";
-      sp.style.fontSize = (10 + (i % 3) * 4) + "px";
-      sp.style.animationDuration = (7 + (i % 5) * 2) + "s";
-      sp.style.animationDelay = ((i * 0.7) % 6) + "s";
-      snowLayer.appendChild(sp);
-    }
-  }
+  if (snowLayer) snowLayer.classList.toggle("hidden", !nyThemeEnabled);
 }
+
 
 function toggleNewYearTheme() {
   nyThemeEnabled = !nyThemeEnabled;
