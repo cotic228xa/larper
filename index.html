@@ -9,7 +9,7 @@
   <script src="https://sad.adsgram.ai/js/sad.min.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-database-compat.js"></script>
-  <link rel="stylesheet" href="style.css?v=6" />
+  <link rel="stylesheet" href="style.css?v=7" />
 </head>
 <body class="theme-newyear">
   <div id="snow-layer" class="snow-layer"></div>
@@ -66,10 +66,6 @@
         <div id="public-rooms-list" class="list">
           <div class="sub">Пока нет открытых комнат — создай свою первым!</div>
         </div>
-      </div>
-
-      <div style="margin-top:14px; text-align:center;">
-        <button class="btn-sec btn-sm" style="width:100%;" onclick="toggleFeedbackModal(true)">💬 Предложить идею или сообщить о баге</button>
       </div>
     </div>
 
@@ -261,7 +257,7 @@
     </div>
   </div>
 
-  <!-- МОДАЛЬНОЕ ОКНО: ПРОФИЛЬ И КАСТОМИЗАЦИЯ -->
+  <!-- МОДАЛЬНОЕ ОКНО: КОМПАКТНЫЙ ПРОФИЛЬ И КАСТОМИЗАЦИЯ -->
   <div id="modal-profile" class="modal-backdrop hidden" onclick="if(event.target===this)toggleProfileModal(false)">
     <div class="modal-card">
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
@@ -280,22 +276,45 @@
       <button id="btn-claim-bonus" class="btn-success" style="margin-bottom:8px;" onclick="claimProfileBonus()">
         🎬 Бонус: +50 XP + Неон-рамка на 24ч
       </button>
-      <button class="btn-sec" style="margin-bottom:14px; border-color:rgba(245,166,35,0.45); color:#fde047;" onclick="openVipShop()">
-        👑 Купить VIP-статус за Telegram Stars
-      </button>
 
+      <!-- БЛОК VIP-СТАТУСА И ЭКСКЛЮЗИВНЫХ СТИЛЕЙ -->
+      <div class="vip-box" style="margin-bottom:12px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+          <span style="font-weight:800; font-size:13.5px; color:#fde047;">👑 VIP-статус и эксклюзив</span>
+          <button class="btn-sm btn-vip-grad" onclick="openVipShop()">⭐️ Получить VIP</button>
+        </div>
+        <p style="font-size:12px; color:var(--hint); line-height:1.4; margin-bottom:8px;">
+          Даёт корону 👑, комнату на 12 чел. (3 круга / 60с / свои слова), автокоррекцию чата, личную 5-ю реакцию и +100 XP без рекламы.
+        </p>
+
+        <div id="vip-exclusives-area" class="hidden" style="border-top:1px solid rgba(245,158,11,0.28); padding-top:8px; margin-top:6px;">
+          <div style="font-size:11.5px; font-weight:700; color:#fde047; margin-bottom:5px;">👑 VIP-градиент ника:</div>
+          <div id="vip-nicks-grid" class="pill-group-3" style="margin-bottom:8px;"></div>
+
+          <div style="font-size:11.5px; font-weight:700; color:#fde047; margin-bottom:5px;">👑 VIP-рамка карточки:</div>
+          <div id="vip-frames-grid" class="pill-group-3" style="margin-bottom:8px;"></div>
+
+          <div style="font-size:11.5px; font-weight:700; color:#fde047; margin-bottom:5px;">👑 VIP-цвет текста интерфейса:</div>
+          <div id="vip-texts-grid" class="pill-group" style="margin-bottom:8px;"></div>
+
+          <div style="font-size:11.5px; font-weight:700; color:#fde047; margin-bottom:5px;">👑 5-я VIP-реакция на ассоциации:</div>
+          <div id="vip-reactions-grid" class="pill-group-3"></div>
+        </div>
+      </div>
+
+      <!-- ОТКРЫТЫЕ НАГРАДЫ ЗА УРОВНИ -->
       <div style="margin-bottom:12px;">
-        <div style="font-size:12px; font-weight:700; color:var(--hint); margin-bottom:6px;">🎨 Цвет текста ника:</div>
+        <div style="font-size:12px; font-weight:700; color:var(--hint); margin-bottom:6px;">🎨 Открытые цвета ника:</div>
         <div id="profile-active-colors" class="pill-group"></div>
       </div>
 
       <div style="margin-bottom:12px;">
-        <div style="font-size:12px; font-weight:700; color:var(--hint); margin-bottom:6px;">🖼️ Рамка карточки в профиле и лобби:</div>
+        <div style="font-size:12px; font-weight:700; color:var(--hint); margin-bottom:6px;">🖼️ Открытые рамки карточки:</div>
         <div id="profile-active-frames" class="pill-group"></div>
       </div>
 
       <div style="margin-bottom:12px;">
-        <div style="font-size:12px; font-weight:700; color:var(--hint); margin-bottom:6px;">✍️ Цвет текста интерфейса:</div>
+        <div style="font-size:12px; font-weight:700; color:var(--hint); margin-bottom:6px;">✍️ Открытые цвета текста:</div>
         <div id="profile-active-texts" class="pill-group"></div>
       </div>
 
@@ -305,12 +324,7 @@
       </div>
 
       <div style="margin-bottom:12px;">
-        <div style="font-size:12px; font-weight:700; color:var(--hint); margin-bottom:6px;">👑 5-я VIP-реакция на ассоциации:</div>
-        <div id="vip-reactions-grid" class="pill-group-3"></div>
-      </div>
-
-      <div style="margin-bottom:12px;">
-        <div style="font-size:12px; font-weight:700; color:var(--hint); margin-bottom:6px;">📈 Прогресс уровней:</div>
+        <div style="font-size:12px; font-weight:700; color:var(--hint); margin-bottom:6px;">📈 Награды за уровни (1–10):</div>
         <div id="profile-levels-list" class="list"></div>
       </div>
 
@@ -323,14 +337,14 @@
     <div class="modal-card">
       <h2 style="color:#fde047;">👑 VIP-статус за Telegram Stars</h2>
       <p style="font-size:13px; color:var(--hint); line-height:1.45; margin-bottom:12px;">
-        • Золотая корона 👑 и эксклюзивные стили ника, рамок и текста<br>
+        • Золотая корона 👑, 5 градиентов ника, 5 рамок со свечением и 2 цвета текста<br>
         • VIP-комната до 12 игроков, 3 круга, 60 сек. на ход и свой список слов<br>
         • Личная 5-я реакция, автокоррекция текста в чате и +100 XP ежедневно без рекламы
       </p>
       <div class="list" style="margin-bottom:12px;">
         <button onclick="buyVipStars('vip_7d')">⭐️ 25 Stars — VIP на 7 дней</button>
         <button class="btn-success" onclick="buyVipStars('vip_30d')">⭐️ 75 Stars — VIP на 30 дней</button>
-        <button style="background:#9b51e0;" onclick="buyVipStars('vip_365d')">⭐️ 250 Stars — VIP на 1 год</button>
+        <button class="btn-vip-grad" onclick="buyVipStars('vip_365d')">⭐️ 250 Stars — VIP на 1 год</button>
       </div>
       <button class="btn-sec" onclick="toggleVipShopModal(false)">Отмена</button>
     </div>
@@ -406,7 +420,7 @@
     </div>
   </div>
 
-  <!-- МОДАЛЬНОЕ ОКНО: НАСТРОЙКИ ПРИЛОЖЕНИЯ -->
+  <!-- МОДАЛЬНОЕ ОКНО: НАСТРОЙКИ ПРИЛОЖЕНИЯ + ИДЕИ И БАГИ -->
   <div id="modal-settings" class="modal-backdrop hidden" onclick="if(event.target===this)toggleSettingsModal(false)">
     <div class="modal-card">
       <h2>⚙️ Настройки</h2>
@@ -438,12 +452,17 @@
         </div>
         <button id="btn-toggle-vibro" class="btn-sm btn-success" onclick="toggleVibroSetting()">✅ Вкл</button>
       </div>
-      <div class="switch-row" style="border-bottom:none;">
+      <div class="switch-row">
         <div>
           <div style="font-weight:700; font-size:14px;">🆔 Твой ID (нажми для копирования)</div>
           <div id="settings-my-id" style="font-size:12px; color:var(--btn); font-weight:700;">—</div>
         </div>
       </div>
+
+      <div style="margin-top:12px;">
+        <button class="btn-sec" onclick="toggleSettingsModal(false); toggleFeedbackModal(true);">💬 Предложить идею или сообщить о баге</button>
+      </div>
+
       <button class="btn-sec" style="margin-top:8px;" onclick="toggleSettingsModal(false)">Закрыть</button>
     </div>
   </div>
@@ -530,9 +549,9 @@
     </div>
   </div>
 
-  <script src="words.js?v=6"></script>
-  <script src="profile.js?v=6"></script>
-  <script src="game.js?v=6"></script>
+  <script src="words.js?v=7"></script>
+  <script src="profile.js?v=7"></script>
+  <script src="game.js?v=7"></script>
 </body>
 </html>
 
