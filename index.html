@@ -8,8 +8,8 @@
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <script src="https://sad.adsgram.ai/js/sad.min.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-database-compat.js"></script
-  <link rel="stylesheet" href="style.css?v=3" />
+  <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-database-compat.js"></script>
+  <link rel="stylesheet" href="style.css?v=4" />
 </head>
 <body class="theme-newyear">
 <div id="snow-layer" class="snow-layer"></div>
@@ -255,7 +255,7 @@
     </div>
   </div>
 
-  <!-- МОДАЛЬНОЕ ОКНО: РАСШИРЕННЫЕ НАСТРОЙКИ КОМНАТЫ -->
+  <!-- МОДАЛЬНОЕ ОКНО: НАСТРОЙКИ РОЛЕЙ И КОМНАТЫ -->
   <div id="modal-adv-settings" class="modal-backdrop hidden" onclick="if(event.target===this) toggleAdvSettingsModal(false)">
     <div class="modal-card">
       <div class="flex-between block-gap">
@@ -312,7 +312,7 @@
     </div>
   </div>
 
-  <!-- 1. ГЛАВНЫЙ ЭКРАН -->
+  <!-- ГЛАВНЫЙ ЭКРАН -->
   <div id="screen-home" class="stack-md anim-fade-up">
     <div class="card card-center">
       <h1>🎭 ЛАРПЕР</h1>
@@ -345,7 +345,7 @@
     </div>
   </div>
 
-  <!-- 2. ЛОББИ -->
+  <!-- ЭКРАН ЛОББИ -->
   <div id="screen-lobby" class="stack-md hidden anim-fade-up">
     <div class="card card-center">
       <div class="flex-between">
@@ -367,7 +367,6 @@
       <div class="list" id="lobby-players"></div>
     </div>
 
-    <!-- ЧАТ ЛОББИ -->
     <div id="lobby-chat-card" class="card">
       <div class="flex-between block-gap">
         <h2 style="margin:0;">💬 Чат лобби</h2>
@@ -422,7 +421,7 @@
     <button class="btn-sec" onclick="leaveRoom()">Выйти из комнаты</button>
   </div>
 
-  <!-- 3. ЭКРАН ИГРЫ -->
+  <!-- ИГРОВОЙ ЭКРАН -->
   <div id="screen-game" class="stack-md hidden anim-fade-up">
     <div class="timer-bar">
       <div style="display:flex; align-items:center; gap:6px;">
@@ -441,9 +440,6 @@
       💀 Ты выбыл из этого раунда. Наблюдай за игрой или общайся в чате призраков!
     </div>
 
-    <div id="announce-banner" class="alert-box alert-announce hidden"></div>
-
-    <!-- КАРТОЧКА РОЛИ -->
     <div id="role-flip-wrap" class="role-flip-wrapper">
       <div class="role-box" id="role-card">
         <div class="flex-between">
@@ -457,7 +453,6 @@
       </div>
     </div>
 
-    <!-- ФАЗА 0: ВЫБОР СЛОВА ВЕДУЩИМ -->
     <div id="area-word-choice" class="card hidden">
       <h2 id="word-choice-title">🎯 Выбор секретного слова</h2>
       <p id="word-choice-sub" class="sub" style="text-align:left; margin-bottom:10px;">
@@ -466,7 +461,6 @@
       <div id="word-choice-grid" class="pill-group"></div>
     </div>
 
-    <!-- ФАЗА 1: ХОДЫ И АССОЦИАЦИИ -->
     <div id="area-turns" class="card hidden">
       <div class="flex-between block-gap">
         <h2 style="margin:0;">Ход игрока</h2>
@@ -479,7 +473,6 @@
       <div id="wait-turn-text" class="sub" style="text-align:left;">Ждём ассоциацию от игрока...</div>
     </div>
 
-    <!-- ЛЕНТА АССОЦИАЦИЙ (НОВЫЕ СВЕРХУ ВНИЗ) -->
     <div class="card" id="feed-card">
       <div class="flex-between block-gap">
         <h2 style="margin:0;">Ассоциации раунда</h2>
@@ -490,7 +483,6 @@
       </div>
     </div>
 
-    <!-- ФАЗА 2: ОБСУЖДЕНИЕ И ГОЛОСОВАНИЕ -->
     <div id="area-vote" class="card hidden">
       <h2>🗣️ Обсуждение и голосование</h2>
       <div class="chat-box" id="chat-box"></div>
@@ -510,7 +502,6 @@
       </div>
     </div>
 
-    <!-- ЧАТ ПРИЗРАКОВ -->
     <div id="area-ghost-chat" class="card ghost-card hidden">
       <div class="flex-between block-gap">
         <h2 style="margin:0; color:#c4b5fd;">👻 Чат призраков (выбывшие)</h2>
@@ -523,14 +514,12 @@
       </div>
     </div>
 
-    <!-- ФАЗА 3: ПОДВЕДЕНИЕ ИТОГОВ -->
     <div id="area-tally" class="card hidden">
       <h2>📊 Итоги голосования</h2>
       <div id="tally-list" class="list block-gap"></div>
       <div id="tally-verdict" class="verdict-card tally-step-box tally-step-hidden"></div>
     </div>
 
-    <!-- ФАЗА 4: ФИНАЛ И ОЧКИ + ТИТУЛЫ -->
     <div id="area-end" class="card card-center hidden">
       <h2 id="end-title" style="font-size:19px;">Победа!</h2>
       <p id="end-desc" class="sub" style="margin:8px 0 12px;"></p>
@@ -546,8 +535,8 @@
   </div>
 </div>
 
-<script src="words.js?v=3"></script>
-<script src="game.js?v=3"></script>
+<script src="words.js?v=4"></script>
+<script src="game.js?v=4"></script>
 </body>
 </html>
 
