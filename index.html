@@ -9,534 +9,510 @@
   <script src="https://sad.adsgram.ai/js/sad.min.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-database-compat.js"></script>
-  <link rel="stylesheet" href="style.css?v=4" />
+  <link rel="stylesheet" href="style.css?v=5" />
 </head>
 <body class="theme-newyear">
-<div id="snow-layer" class="snow-layer"></div>
+  <div id="snow-layer" class="snow-layer"></div>
 
-<div class="container">
-  <!-- ВЕРХНЯЯ ПАНЕЛЬ -->
-  <div class="topbar">
-    <span class="topbar-title">ЛАРПЕР <span class="topbar-ver">1.0</span></span>
-    <div class="topbar-actions">
-      <button id="btn-admin-open" class="btn-icon btn-icon-admin hidden" onclick="toggleAdminModal(true)">👑</button>
-      <button class="btn-icon" onclick="toggleProfileModal(true)">👤 Профиль</button>
-      <button class="btn-icon" onclick="toggleRulesModal(true)">📖</button>
-      <button class="btn-icon" onclick="toggleSettingsModal(true)">⚙️</button>
+  <div class="container">
+    <div class="topbar">
+      <span class="topbar-title">🎭 ЛАРПЕР <span class="topbar-ver">1.0</span></span>
+      <div class="topbar-actions">
+        <button id="btn-admin-open" class="btn-icon btn-icon-admin hidden" onclick="openAdmin()">👑</button>
+        <button class="btn-icon" onclick="openProfile()">👤 Профиль</button>
+        <button class="btn-icon" onclick="openRules()">📖</button>
+        <button class="btn-icon" onclick="openSettings()">⚙️</button>
+      </div>
     </div>
-  </div>
 
-  <!-- ГЛОБАЛЬНЫЙ АНОНС ОТ АДМИНА -->
-  <div id="global-announcement" class="alert-box alert-announce hidden"></div>
+    <div id="global-announce" class="alert-box alert-announce hidden"></div>
 
-  <!-- МОДАЛЬНОЕ ОКНО: ПРОФИЛЬ И УРОВНИ (0–10, 3000 XP) -->
-  <div id="modal-profile" class="modal-backdrop hidden" onclick="if(event.target===this) toggleProfileModal(false)">
-    <div class="modal-card">
-      <div class="flex-between block-gap">
-        <h2 style="margin:0;">👤 Профиль и уровни</h2>
-        <span id="profile-vip-badge" class="badge">Обычный</span>
+    <!-- ГЛАВНЫЙ ЭКРАН -->
+    <div id="screen-home" class="stack-md">
+      <div class="card card-center">
+        <h1>🎭 ЛАРПЕР</h1>
+        <p class="sub" style="margin-top:4px;">Вычисли самозванца среди своих, блефуй и побеждай!</p>
       </div>
 
-      <div id="profile-preview-card" class="role-box profile-preview block-gap">
-        <div id="profile-preview-name" class="preview-nick">Игрок</div>
-        <div id="profile-level-label" class="sub" style="text-align:left; margin-top:4px;">Уровень 0 • 0 / 100 XP</div>
-        <div class="xp-track">
-          <div id="profile-xp-fill" class="xp-fill" style="width:0%;"></div>
+      <div class="card stack-sm">
+        <div>
+          <label class="field-label">Твой игровой ник</label>
+          <input type="text" id="nickname" placeholder="Введи имя..." maxlength="16" oninput="saveNickname()" />
+        </div>
+
+        <button onclick="createRoom(false)">➕ Создать обычную комнату (до 10 чел.)</button>
+        <button id="btn-create-vip" class="btn-vip-grad hidden" onclick="createRoom(true)">👑 Создать VIP-комнату (до 12 чел. + свои слова)</button>
+
+        <div class="divider-top">
+          <div class="row">
+            <input type="text" id="room-code-input" class="code-input" placeholder="КОД" maxlength="4" inputmode="numeric" />
+            <button style="width:auto; padding:11px 18px;" onclick="joinRoom()">Войти</button>
+          </div>
         </div>
       </div>
 
-      <div class="block-gap">
-        <button id="btn-claim-bonus" class="btn-vip-grad" onclick="claimProfileBonus()">🎬 Бонус: +50 XP + Неон-рамка на 24ч</button>
+      <div class="card">
+        <div class="flex-between" style="margin-bottom:8px;">
+          <h2 style="margin:0;">🌐 Открытые комнаты в сети</h2>
+          <button class="btn-refresh" onclick="refreshOpenRooms()">🔄 Обновить</button>
+        </div>
+        <div id="open-rooms-list" class="list">
+          <p class="sub">Загрузка открытых комнат...</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- ЛОББИ -->
+    <div id="screen-lobby" class="hidden stack-md">
+      <div class="card card-center">
+        <span class="badge" id="lobby-access-badge">Открытая комната</span>
+        <div class="code-display" id="display-room-code">0000</div>
+        <p class="sub" id="lobby-subtitle">Поделись кодом или пригласи друзей в Telegram</p>
+        <div class="row" style="margin-top:10px;">
+          <button class="btn-sec btn-sm" style="flex:1;" onclick="copyCode()">📋 Код</button>
+          <button class="btn-sm" style="flex:1;" onclick="inviteTelegram()">📤 Пригласить в ТГ</button>
+        </div>
       </div>
 
-      <div class="block-gap">
-        <span class="field-label">Прогресс уровней (текущий и следующий):</span>
-        <div id="profile-levels-list" class="list"></div>
+      <div class="card">
+        <div class="flex-between" style="margin-bottom:8px;">
+          <h2 style="margin:0;">Игроки (<span id="player-count">1</span>/<span id="player-max">10</span>)</h2>
+          <span class="badge" id="lobby-range-badge">от 3 до 10 чел.</span>
+        </div>
+        <div id="lobby-players" class="list"></div>
       </div>
 
-      <div class="block-gap">
-        <span class="field-label">🎨 Цвет текста ника:</span>
-        <div id="profile-active-colors" class="pill-group"></div>
+      <!-- НАСТРОЙКИ ХОСТА -->
+      <div class="card" id="host-settings">
+        <h2>⚙️ Настройки матча</h2>
+
+        <div class="block-gap">
+          <label class="field-label">Режим игры</label>
+          <div class="pill-group">
+            <div class="pill selected" data-key="mode" data-val="classic" onclick="selectPreset('classic')">🎯 Классика</div>
+            <div class="pill" data-key="mode" data-val="extended" onclick="selectPreset('extended')">🔥 Расширенная</div>
+          </div>
+        </div>
+
+        <div class="block-gap">
+          <label class="field-label">Доступ к комнате</label>
+          <div class="pill-group">
+            <div class="pill selected" data-key="isOpen" data-val="true" onclick="selectSetting('isOpen', true)">🌐 Открытая (в списке)</div>
+            <div class="pill" data-key="isOpen" data-val="false" onclick="selectSetting('isOpen', false)">🔒 Приватная (по коду)</div>
+          </div>
+        </div>
+
+        <div class="block-gap">
+          <label class="field-label">Тема слов</label>
+          <div class="pill-group">
+            <div class="pill selected" data-key="category" data-val="mix" onclick="selectSetting('category', 'mix')">🎲 Микс (все темы)</div>
+            <div class="pill" data-key="category" data-val="newyear" onclick="selectSetting('category', 'newyear')">🎄 Новый год</div>
+            <div class="pill" data-key="category" data-val="everyday" onclick="selectSetting('category', 'everyday')">🏠 Быт и вещи</div>
+            <div class="pill" data-key="category" data-val="food" onclick="selectSetting('category', 'food')">🍕 Еда и напитки</div>
+            <div class="pill" data-key="category" data-val="places" onclick="selectSetting('category', 'places')">🌍 Места и страны</div>
+            <div class="pill" data-key="category" data-val="cinema" onclick="selectSetting('category', 'cinema')">🎬 Кино и герои</div>
+            <div class="pill" data-key="category" data-val="professions" onclick="selectSetting('category', 'professions')">💼 Профессии</div>
+          </div>
+        </div>
+
+        <!-- СВОИ СЛОВА ДЛЯ VIP-КОМНАТЫ -->
+        <div id="vip-custom-words-box" class="vip-box hidden">
+          <span class="vip-box-title">👑 Свои слова для этой VIP-комнаты</span>
+          <textarea id="custom-words-input" rows="2" placeholder="Минимум 4 слова через запятую (иначе включается обычная тема)..." onchange="saveCustomWords()"></textarea>
+          <p class="memo" style="margin-top:4px;">Если введено от 4 слов, игра будет выбирать загаданное слово из твоего списка.</p>
+        </div>
+
+        <div class="block-gap">
+          <label class="field-label">Кругов ассоциаций</label>
+          <div class="pill-group-3">
+            <div class="pill" data-key="rounds" data-val="1" onclick="selectSetting('rounds', 1)">1 круг</div>
+            <div class="pill selected" data-key="rounds" data-val="2" onclick="selectSetting('rounds', 2)">2 круга</div>
+            <div id="pill-vip-rounds" class="pill hidden" data-key="rounds" data-val="3" onclick="selectSetting('rounds', 3)">👑 3 круга</div>
+          </div>
+        </div>
+
+        <div class="block-gap">
+          <label class="field-label">Время на ассоциацию</label>
+          <div class="pill-group-3">
+            <div class="pill" data-key="turnTime" data-val="25" onclick="selectSetting('turnTime', 25)">25 сек</div>
+            <div class="pill selected" data-key="turnTime" data-val="40" onclick="selectSetting('turnTime', 40)">40 сек</div>
+            <div id="pill-vip-turntime" class="pill hidden" data-key="turnTime" data-val="60" onclick="selectSetting('turnTime', 60)">👑 60 сек</div>
+          </div>
+        </div>
+
+        <div class="block-gap">
+          <label class="field-label">Время на голосование</label>
+          <div class="pill-group-3">
+            <div class="pill" data-key="voteTime" data-val="20" onclick="selectSetting('voteTime', 20)">20 сек</div>
+            <div class="pill selected" data-key="voteTime" data-val="30" onclick="selectSetting('voteTime', 30)">30 сек</div>
+            <div class="pill" data-key="voteTime" data-val="45" onclick="selectSetting('voteTime', 45)">45 сек</div>
+          </div>
+        </div>
+
+        <button class="btn-sec btn-sm" style="width:100%; margin-bottom:8px;" onclick="toggleAdvRoles()">🛠️ Особые роли (Ведущий / Джокер / Аналитик)</button>
+        <div id="adv-roles-box" class="hidden" style="margin-bottom:8px;">
+          <div class="switch-row">
+            <div><strong style="font-size:13px;">🎯 Ведущий</strong><p class="memo">Выбирает слово из 4 вариантов перед раундом</p></div>
+            <input type="checkbox" id="chk-role-leader" style="width:20px; height:20px;" onchange="toggleCustomRole('roleLeader', this.checked)" />
+          </div>
+          <div class="switch-row">
+            <div><strong style="font-size:13px;">🃏 Джокер (от 4 чел.)</strong><p class="memo">3-я сторона со словом из другой темы, побеждает при изгнании</p></div>
+            <input type="checkbox" id="chk-role-joker" style="width:20px; height:20px;" onchange="toggleCustomRole('roleJoker', this.checked)" />
+          </div>
+          <div class="switch-row">
+            <div><strong style="font-size:13px;">🕵️ Аналитик (от 4 чел.)</strong><p class="memo">Раз за игру проверяет: игрок из Команды Мирных или Чужой</p></div>
+            <input type="checkbox" id="chk-role-analyst" style="width:20px; height:20px;" onchange="toggleCustomRole('roleAnalyst', this.checked)" />
+          </div>
+        </div>
+
+        <button id="btn-start" onclick="startGame()" disabled>Минимум 3 игрока</button>
       </div>
 
-      <div class="block-gap">
-        <span class="field-label">🖼️ Рамка профиля и лобби:</span>
-        <div id="profile-active-frames" class="pill-group"></div>
+      <div class="card hidden" id="guest-settings-info">
+        <p class="sub" id="guest-settings-text">Ожидаем запуска от хоста...</p>
       </div>
 
-      <div class="block-gap">
-        <span class="field-label">✍️ Цвет текста интерфейса в игре:</span>
-        <div id="profile-active-texts" class="pill-group"></div>
+      <button class="btn-sec" onclick="leaveRoom()">Покинуть комнату</button>
+    </div>
+
+    <!-- ИГРА -->
+    <div id="screen-game" class="hidden stack-md">
+      <div class="timer-bar">
+        <span id="phase-label">Круг 1 из 2</span>
+        <span class="timer-num" id="timer-display">40с</span>
       </div>
 
-      <div class="block-gap">
-        <span class="field-label">Значок возле ника (Ур. 5 / 10 или VIP):</span>
-        <div id="profile-badges-grid" class="pill-group-3"></div>
+      <div class="roster-bar">
+        <span class="roster-left" id="roster-alive">В игре: 4</span>
+        <span class="roster-right" id="roster-larpers">🎭 Ларперов: 1</span>
       </div>
 
+      <div id="game-alert" class="alert-box hidden"></div>
+
+      <!-- КАРТОЧКА РОЛИ -->
+      <div class="role-flip-wrapper">
+        <div class="card role-box" id="role-card">
+          <div class="flex-between">
+            <span class="badge" id="role-badge">Твоя роль</span>
+            <span class="badge" id="word-category-badge">Тема</span>
+          </div>
+          <div class="word-big" id="secret-word">Загрузка...</div>
+          <div id="ally-box" class="ally-info hidden"></div>
+          <div id="dossier-result-box" class="dossier-info hidden"></div>
+          <p class="memo" id="role-memo"></p>
+        </div>
+      </div>
+
+      <!-- ВЫБОР СЛОВА ВЕДУЩИМ -->
+      <div class="card hidden" id="leader-pick-box">
+        <h2>🎯 Выбери загаданное слово раунда</h2>
+        <p class="memo" style="margin-bottom:9px;">Нажми на одно из 4 слов — после выбора сразу начнётся 1-й круг ассоциаций:</p>
+        <div id="leader-choices" class="pill-group"></div>
+      </div>
+
+      <!-- ХОД ИГРОКА -->
+      <div class="card hidden" id="turn-input-box">
+        <h2>Твой ход! Напиши ассоциацию</h2>
+        <div class="row" style="margin-bottom:7px;">
+          <input type="text" id="assoc-input" placeholder="1–2 слова или короткий намёк..." maxlength="40" />
+          <button style="width:auto; padding:11px 16px;" onclick="submitAssociation()">Отправить</button>
+        </div>
+        <button class="btn-sec btn-sm" style="width:100%;" onclick="skipMyTurn()">⏭ Пропустить свой ход</button>
+      </div>
+
+      <div class="card hidden" id="turn-wait-box">
+        <p class="sub">Сейчас пишет ассоциацию: <strong id="current-turn-name" style="color:var(--text);">...</strong></p>
+      </div>
+
+      <!-- ГОЛОСОВАНИЕ -->
+      <div class="card hidden" id="voting-box">
+        <h2>🗳️ Кого выгоняем?</h2>
+        <p class="memo" style="margin-bottom:8px;">Нажми на подозреваемого (можно переголосовать до конца таймера):</p>
+        <div id="vote-options"></div>
+      </div>
+
+      <!-- ПОДСЧЁТ ГОЛОСОВ -->
+      <div class="card hidden" id="tally-box">
+        <h2>📊 Итоги голосования</h2>
+        <div id="tally-votes-list" class="list" style="margin-bottom:10px;"></div>
+        <div id="tally-verdict-box" class="verdict-card tally-step-box tally-step-hidden">
+          <div id="tally-verdict-title" style="font-size:16px; font-weight:800; margin-bottom:4px;"></div>
+          <div id="tally-verdict-sub" class="sub"></div>
+        </div>
+      </div>
+
+      <!-- ЛЕНТА АССОЦИАЦИЙ (НОВЫЕ СВЕРХУ, ХРАНЯТСЯ 2 ПОСЛЕДНИХ КРУГА) -->
+      <div class="card">
+        <h2>💬 Лента ассоциаций</h2>
+        <div id="feed-list" class="list"></div>
+      </div>
+
+      <!-- ЧАТ ИГРОКОВ -->
+      <div class="card" id="public-chat-card">
+        <h2>🗣️ Общий чат обсуждения</h2>
+        <div id="chat-box" class="chat-box"></div>
+        <div class="quick-chat-row">
+          <button class="quick-chat-btn" onclick="sendQuickChat('🤔 Подозрительно...')">🤔 Подозрительно</button>
+          <button class="quick-chat-btn" onclick="sendQuickChat('🛡️ Я мирный!')">🛡️ Я мирный</button>
+          <button class="quick-chat-btn" onclick="sendQuickChat('🎯 Точно Ларпер!')">🎯 Точно Ларпер</button>
+        </div>
+        <div class="row">
+          <input type="text" id="chat-input" placeholder="Написать в чат..." maxlength="90" />
+          <button style="width:auto; padding:10px 14px;" onclick="sendChat()">➤</button>
+        </div>
+      </div>
+
+      <!-- ЧАТ ПРИЗРАКОВ -->
+      <div class="card ghost-card hidden" id="ghost-chat-card">
+        <div class="flex-between" style="margin-bottom:6px;">
+          <h2 style="margin:0; color:#c4b5fd;">👻 Чат выбывших (Призраки)</h2>
+          <span class="badge" style="background:rgba(139,92,246,0.25); color:#ddd6fe;">Живые не видят</span>
+        </div>
+        <div id="ghost-chat-box" class="chat-box"></div>
+        <div class="row">
+          <input type="text" id="ghost-chat-input" placeholder="Обсудить с призраками..." maxlength="90" />
+          <button class="btn-ghost" style="width:auto; padding:10px 14px;" onclick="sendGhostChat()">👻</button>
+        </div>
+      </div>
+
+      <button class="btn-sec" onclick="leaveRoom()">Выйти из матча</button>
+    </div>
+
+    <!-- ФИНАЛ МАТЧА -->
+    <div id="screen-end" class="hidden stack-md">
+      <div class="card card-center">
+        <h1 id="end-title">Победа!</h1>
+        <p class="sub" id="end-reason" style="margin-top:6px;"></p>
+        <div style="margin-top:10px; padding:10px; background:var(--bg); border-radius:12px;">
+          <span style="font-size:12px; color:var(--hint);">Загаданное слово:</span>
+          <div style="font-size:20px; font-weight:800; color:var(--btn);" id="end-word"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>🎭 Роли и очки игроков</h2>
+        <div id="end-roles" class="list"></div>
+      </div>
+
+      <div class="card stack-sm">
+        <button id="btn-play-again" onclick="resetToLobby()">🔄 Сыграть ещё раз (в лобби)</button>
+        <button class="btn-sec" onclick="leaveRoom()">В главное меню</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- МОДАЛЬНОЕ ОКНО: ПРОФИЛЬ И УРОВНИ -->
+  <div id="modal-profile" class="modal-backdrop hidden" onclick="closeModalOnBg(event, 'modal-profile')">
+    <div class="modal-card">
+      <div class="flex-between" style="margin-bottom:10px;">
+        <h2 style="margin:0;">👤 Профиль и прогресс</h2>
+        <button class="btn-sec btn-sm" onclick="closeModal('modal-profile')">✕</button>
+      </div>
+
+      <div class="card" style="background:var(--bg); margin-bottom:10px;" id="profile-preview-card">
+        <div class="flex-between">
+          <div>
+            <div style="font-size:16px; font-weight:800;" id="prof-nick-preview">Игрок</div>
+            <div id="prof-badges-row" style="margin-top:4px;"></div>
+          </div>
+          <span class="badge badge-score" id="prof-level-badge">Ур. 0</span>
+        </div>
+        <div class="xp-track"><div class="xp-fill" id="prof-xp-fill" style="width:0%;"></div></div>
+        <div class="flex-between" style="margin-top:5px; font-size:11px; color:var(--hint);">
+          <span id="prof-xp-text">0 / 100 XP</span>
+          <span id="prof-vip-status">Обычный статус</span>
+        </div>
+      </div>
+
+      <button id="btn-daily-bonus" class="btn-vip-grad" style="margin-bottom:10px;" onclick="claimProfileBonus()">🎬 Бонус: +50 XP + Неон-рамка на 24ч</button>
+
+      <!-- VIP-БЛОК И ПОКУПКА ЗА TELEGRAM STARS -->
       <div class="vip-box">
-        <span class="vip-box-title">👑 VIP-статус и эксклюзив</span>
-        <div style="font-size:12px; color:var(--hint); line-height:1.4; margin-bottom:8px;">
-          • Корона 👑, 5 градиентов ника и 5 VIP-рамок<br/>
-          • Эксклюзивная 5-я реакция (🔥, 💎, 👑 и др.) в ленте<br/>
-          • VIP-комната (до 12 игроков, 30 сообщ. в чате и свои слова)<br/>
-          • Ежедневный бесплатный бонус +100 XP без рекламы
+        <div class="flex-between">
+          <span class="vip-box-title" style="margin:0;">👑 Статус VIP</span>
+          <button class="btn-crown" onclick="openVipShop()">⭐️ Купить за Stars</button>
         </div>
-        <div id="vip-reactions-grid" class="pill-group-3 block-gap"></div>
-        <button class="btn-vip-grad btn-sm" style="width:100%;" onclick="openVipInfo()">💎 Подробнее о VIP (25 / 75 / 250 Stars)</button>
+        <p class="memo" id="vip-desc-text">Даёт корону 👑 у ника, VIP-комнату до 12 чел. со своими словами, эксклюзивные стили и +100 XP каждый день!</p>
+        <div id="vip-customizer" class="hidden" style="margin-top:8px;">
+          <label class="field-label">VIP-стиль ника</label>
+          <div class="pill-group-3" style="margin-bottom:8px;">
+            <div class="pill" onclick="equipStyle('activeColor', 'nick-vip-pink')">🌸 Неон</div>
+            <div class="pill" onclick="equipStyle('activeColor', 'nick-vip-gold')">👑 Золото</div>
+            <div class="pill" onclick="equipStyle('activeColor', 'nick-vip-cyber')">💎 Кибер</div>
+            <div class="pill" onclick="equipStyle('activeColor', 'nick-vip-fire')">🔥 Огонь</div>
+            <div class="pill" onclick="equipStyle('activeColor', 'nick-vip-frost')">❄️ Мороз</div>
+          </div>
+          <label class="field-label">VIP-рамка профиля</label>
+          <div class="pill-group-3" style="margin-bottom:8px;">
+            <div class="pill" onclick="equipStyle('activeFrame', 'frame-vip-neon')">⚡ Неон</div>
+            <div class="pill" onclick="equipStyle('activeFrame', 'frame-vip-emerald')">💚 Изумруд</div>
+            <div class="pill" onclick="equipStyle('activeFrame', 'frame-vip-cyber')">💠 Кибер</div>
+            <div class="pill" onclick="equipStyle('activeFrame', 'frame-vip-rainbow')">🌈 Радуга</div>
+            <div class="pill" onclick="equipStyle('activeFrame', 'frame-vip-frost')">❄️ Мороз</div>
+          </div>
+          <label class="field-label">VIP-цвет текста в игре</label>
+          <div class="pill-group-3">
+            <div class="pill" onclick="equipStyle('activeText', 'text-vip-gold')">👑 Золотой</div>
+            <div class="pill" onclick="equipStyle('activeText', 'text-vip-frost')">❄️ Морозный</div>
+          </div>
+        </div>
       </div>
 
-      <button class="btn-sec" onclick="toggleProfileModal(false)">Закрыть</button>
+      <!-- АКТИВНЫЕ НАГРАДЫ УРОВНЕЙ -->
+      <div style="margin-bottom:10px;">
+        <label class="field-label">Выбор открытых наград (Ур. 1–10)</label>
+        <div class="pill-group-3" style="margin-bottom:6px;">
+          <div class="pill" onclick="equipStyle('activeColor', '')">Сброс цвета</div>
+          <div class="pill" onclick="equipStyle('activeFrame', '')">Сброс рамки</div>
+          <div class="pill" onclick="equipStyle('activeText', '')">Сброс текста</div>
+        </div>
+        <div id="unlocked-rewards-pills" class="pill-group-3"></div>
+      </div>
+
+      <!-- ШКАЛА УРОВНЕЙ: ТЕКУЩИЙ И СЛЕДУЮЩИЙ -->
+      <div>
+        <label class="field-label">Прогресс уровней (текущий и следующий)</label>
+        <div id="levels-list" class="list"></div>
+      </div>
     </div>
   </div>
 
-  <!-- МОДАЛЬНОЕ ОКНО: ПРАВИЛА И РОЛИ -->
-  <div id="modal-rules" class="modal-backdrop hidden" onclick="if(event.target===this) toggleRulesModal(false)">
+  <!-- МОДАЛЬНОЕ ОКНО: ПОКУПКА VIP ЗА TELEGRAM STARS -->
+  <div id="modal-vip-shop" class="modal-backdrop hidden" onclick="closeModalOnBg(event, 'modal-vip-shop')">
     <div class="modal-card">
-      <div class="flex-between block-gap">
-        <h2 style="margin:0;">📖 Как играть в ЛАРПЕР</h2>
-        <span class="badge">3–12 игроков</span>
+      <div class="flex-between" style="margin-bottom:10px;">
+        <h2 style="margin:0;">👑 Привилегия VIP</h2>
+        <button class="btn-sec btn-sm" onclick="closeModal('modal-vip-shop')">✕</button>
       </div>
-
       <div class="rules-section">
-        <h3>1. Суть игры</h3>
-        Большинство игроков знают одно секретное слово. <b>Ларперы</b> слова не знают — они притворяются своими по чужим ассоциациям. Если в комнате <b>6+ игроков</b>, Ларперов двое (а от 9 игроков — трое) и они видят друг друга.
+        <p style="margin-bottom:8px;">Что открывает статус <strong>VIP</strong>:</p>
+        <div class="role-rule-item">👑 Корона возле ника во всех лобби и чатах</div>
+        <div class="role-rule-item">🏠 Создание VIP-комнат до 12 игроков, 3 круга, 60 сек и свои слова</div>
+        <div class="role-rule-item">🎨 5 градиентов ника, 5 рамок, VIP-цвета текста и +100 XP каждый день</div>
       </div>
-
-      <div class="rules-section">
-        <h3>2. Команды и роли</h3>
-        <div class="role-rule-item"><b>🛡️ Мирный (Команда Мирных):</b> знает слово, пишет ассоциации и ищет Ларперов.</div>
-        <div class="role-rule-item"><b>🎯 Ведущий (Команда Мирных):</b> выбирает секретное слово из 4 вариантов в начале раунда.</div>
-        <div class="role-rule-item"><b>🕵️ Аналитик (Команда Мирных):</b> 1 раз за матч проверяет любого игрока и узнаёт его сторону: <i>«Команда Мирных»</i> или <i>«Не из команды Мирных»</i>.</div>
-        <div class="role-rule-item"><b>🎭 Ларпер (Команда Ларперов):</b> не знает слово. Пытается угадать тему и не выдать себя.</div>
-        <div class="role-rule-item"><b>🃏 Джокер (Соло):</b> видит поддельное слово из другой темы. Побеждает единолично, если его выгонят на голосовании!</div>
+      <div class="stack-sm">
+        <button class="btn-vip-grad" onclick="buyVipStars('vip7')">⭐️ 25 Stars — VIP на 7 дней</button>
+        <button class="btn-vip-grad" onclick="buyVipStars('vip30')">⭐️ 75 Stars — VIP на 30 дней</button>
+        <button class="btn-vip-grad" onclick="buyVipStars('vip365')">⭐️ 250 Stars — VIP на 1 год</button>
       </div>
-
-      <div class="rules-section">
-        <h3>3. Начисление опыта (XP)</h3>
-        • +5 XP за сыгранный матч<br/>
-        • +10 XP за победу своей команды<br/>
-        • +20 XP за соло-победу Джокера<br/>
-        • +5 XP за каждый титул в конце матча
-      </div>
-
-      <button onclick="toggleRulesModal(false)">Понятно, в игру!</button>
+      <p class="memo" style="text-align:center; margin-top:8px;">Оплата проходит мгновенно через официальные Telegram Stars. VIP активируется автоматически.</p>
     </div>
   </div>
 
-  <!-- МОДАЛЬНОЕ ОКНО: НАСТРОЙКИ И ОТЗЫВЫ -->
-  <div id="modal-settings" class="modal-backdrop hidden" onclick="if(event.target===this) toggleSettingsModal(false)">
+  <!-- МОДАЛЬНОЕ ОКНО: ПРАВИЛА -->
+  <div id="modal-rules" class="modal-backdrop hidden" onclick="closeModalOnBg(event, 'modal-rules')">
     <div class="modal-card">
-      <h2 class="block-gap">⚙️ Настройки</h2>
-
-      <div class="switch-row">
-        <div>
-          <div style="font-size:14px; font-weight:700;">🎄 Новогоднее оформление</div>
-          <div style="font-size:12px; color:var(--hint);">Зимний фон, узор и лёгкий снегопад</div>
-        </div>
-        <button id="btn-toggle-ny" class="btn-sm btn-success" onclick="toggleNewYearTheme()">✅ Вкл</button>
+      <div class="flex-between" style="margin-bottom:10px;">
+        <h2 style="margin:0;">📖 Правила «ЛАРПЕР»</h2>
+        <button class="btn-sec btn-sm" onclick="closeModal('modal-rules')">✕</button>
       </div>
-
-      <div class="switch-row">
-        <div>
-          <div style="font-size:14px; font-weight:700;">🔊 Звуковые эффекты</div>
-          <div style="font-size:12px; color:var(--hint);">Клики, таймер и фанфары</div>
-        </div>
-        <button id="btn-toggle-sound" class="btn-sm btn-sec" onclick="toggleSoundSetting()">❌ Выкл</button>
+      <div class="rules-section">
+        <h3>🎯 Суть игры</h3>
+        <p>Большинство игроков знают секретное слово, а <strong>Ларпер</strong> — нет (при 1 Ларпере он видит только категорию темы). Каждый круг игроки пишут по одной ассоциации так, чтобы свои поняли, а Ларпер не догадался. Затем проходит голосование!</p>
       </div>
-
-      <div class="switch-row">
-        <div>
-          <div style="font-size:14px; font-weight:700;">🎵 Фоновая музыка</div>
-          <div style="font-size:12px; color:var(--hint);">Мягкая мелодия в меню и лобби</div>
-        </div>
-        <button id="btn-toggle-music" class="btn-sm btn-sec" onclick="toggleMusicSetting()">❌ Выкл</button>
+      <div class="rules-section">
+        <h3>🎭 Роли и команды</h3>
+        <div class="role-rule-item"><strong>🛡️ Мирный (Команда Мирных):</strong> Знает слово. Задача — вычислить всех Ларперов.</div>
+        <div class="role-rule-item"><strong>🎭 Ларпер (Команда Ларперов):</strong> Не знает слово. Задача — подстроиться под чат и дожить до финала. При 2+ Ларперах они видят друг друга.</div>
+        <div class="role-rule-item"><strong>🎯 Ведущий (Команда Мирных):</strong> В начале раунда выбирает секретное слово из 4 вариантов.</div>
+        <div class="role-rule-item"><strong>🃏 Джокер (Нейтрал / Соло):</strong> Видит слово из другой темы. Побеждает в одиночку, если его выгонят на голосовании!</div>
+        <div class="role-rule-item"><strong>🕵️ Аналитик (Команда Мирных):</strong> Один раз за игру проверяет любого игрока и узнаёт его принадлежность: «Команда Мирных» или «Чужой (Не из команды Мирных)».</div>
       </div>
-
-      <div class="switch-row">
-        <div>
-          <div style="font-size:14px; font-weight:700;">📳 Виброотклик (Haptic)</div>
-          <div style="font-size:12px; color:var(--hint);">Вибрация при начале хода и конце таймера</div>
-        </div>
-        <button id="btn-toggle-vibro" class="btn-sm btn-sec" onclick="toggleVibroSetting()">❌ Выкл</button>
-      </div>
-
-      <div class="block-gap" style="margin-top:10px;">
-        <button class="btn-sec" onclick="toggleSettingsModal(false); toggleFeedbackModal(true);">💡 Предложить идею или сообщить о баге</button>
-      </div>
-
-      <div class="sub block-gap" style="font-size:11px;">
-        Твой ID (нажми, чтобы скопировать): <span id="settings-my-id" style="font-family:monospace; color:var(--text);"></span>
-      </div>
-
-      <button onclick="toggleSettingsModal(false)">Готово</button>
+      <button onclick="closeModal('modal-rules')">Всё понятно!</button>
     </div>
   </div>
 
-  <!-- МОДАЛЬНОЕ ОКНО: ОБРАТНАЯ СВЯЗЬ -->
-  <div id="modal-feedback" class="modal-backdrop hidden" onclick="if(event.target===this) toggleFeedbackModal(false)">
+  <!-- МОДАЛЬНОЕ ОКНО: НАСТРОЙКИ И ОТЗЫВ -->
+  <div id="modal-settings" class="modal-backdrop hidden" onclick="closeModalOnBg(event, 'modal-settings')">
     <div class="modal-card">
-      <h2 class="block-gap">💡 Идеи и баги</h2>
-      <div class="pill-group block-gap">
-        <div class="pill selected" id="fb-type-idea" onclick="selectFeedbackType('idea')">💡 Идея</div>
-        <div class="pill" id="fb-type-bug" onclick="selectFeedbackType('bug')">🐞 Баг</div>
+      <div class="flex-between" style="margin-bottom:10px;">
+        <h2 style="margin:0;">⚙️ Настройки и поддержка</h2>
+        <button class="btn-sec btn-sm" onclick="closeModal('modal-settings')">✕</button>
       </div>
-      <div class="block-gap">
-        <textarea id="input-feedback" rows="3" maxlength="300" placeholder="Опиши идею для новых слов/ролей или найденную ошибку..."></textarea>
+      <div class="switch-row">
+        <div><strong>🎄 Новогоднее оформление</strong><p class="memo">Зимний фон с узором и мягким снегопадом</p></div>
+        <input type="checkbox" id="chk-newyear" checked style="width:20px; height:20px;" onchange="toggleNewYear(this.checked)" />
       </div>
-      <div id="fb-status" class="sub block-gap hidden" style="color:var(--success);"></div>
-      <div class="row">
-        <button class="btn-sec" onclick="toggleFeedbackModal(false)">Отмена</button>
-        <button onclick="submitFeedback()">Отправить</button>
+      <div class="switch-row">
+        <div><strong>🔊 Звуковые эффекты</strong><p class="memo">Звук хода, голосования и победы</p></div>
+        <input type="checkbox" id="chk-sound" checked style="width:20px; height:20px;" onchange="toggleSound(this.checked)" />
+      </div>
+      <div class="switch-row">
+        <div><strong>📳 Виброотклик (Haptics)</strong><p class="memo">Тактильная отдача при нажатиях</p></div>
+        <input type="checkbox" id="chk-haptic" checked style="width:20px; height:20px;" onchange="toggleHaptic(this.checked)" />
+      </div>
+      <div class="divider-top" style="margin-top:10px;">
+        <label class="field-label">🐞 Нашли баг или есть идея? Напишите разработчику:</label>
+        <textarea id="feedback-input" rows="3" placeholder="Опишите баг или предложение (за полезный отзыв дарим VIP на 7 дней)..." maxlength="300"></textarea>
+        <button style="margin-top:8px;" onclick="sendFeedback()">📨 Отправить отзыв</button>
       </div>
     </div>
   </div>
 
   <!-- МОДАЛЬНОЕ ОКНО: АДМИН-ПАНЕЛЬ -->
-  <div id="modal-admin" class="modal-backdrop hidden" onclick="if(event.target===this) toggleAdminModal(false)">
+  <div id="modal-admin" class="modal-backdrop hidden" onclick="closeModalOnBg(event, 'modal-admin')">
     <div class="modal-card">
-      <div class="flex-between block-gap">
-        <h2 style="margin:0;">👑 Админ-панель</h2>
-        <span id="admin-online-badge" class="badge badge-score">Онлайн: 0</span>
+      <div class="flex-between" style="margin-bottom:10px;">
+        <h2 style="margin:0; color:var(--warn);">👑 Панель разработчика</h2>
+        <button class="btn-sec btn-sm" onclick="closeModal('modal-admin')">✕</button>
       </div>
 
-      <div class="pill-group-3 block-gap">
-        <div class="pill selected" id="admin-tab-radar" onclick="switchAdminTab('radar')">📡 Радар</div>
-        <div class="pill" id="admin-tab-fb" onclick="switchAdminTab('fb')">💬 Отзывы</div>
-        <div class="pill" id="admin-tab-tools" onclick="switchAdminTab('tools')">🛠️ Управление</div>
+      <div class="pill-group-3" style="margin-bottom:10px;">
+        <div class="pill selected" id="adm-tab-radar" onclick="switchAdminTab('radar')">📡 Радар</div>
+        <div class="pill" id="adm-tab-tools" onclick="switchAdminTab('tools')">🛠️ Управление</div>
+        <div class="pill" id="adm-tab-reviews" onclick="switchAdminTab('reviews')">📩 Отзывы</div>
       </div>
 
-      <div id="admin-pane-radar">
-        <div id="admin-rooms-list" class="list block-gap"></div>
-        <button class="btn-danger btn-sm" style="width:100%;" onclick="adminCleanDeadRooms()">🧹 Очистить зависшие и битые комнаты</button>
+      <div id="adm-panel-radar">
+        <div class="flex-between" style="margin-bottom:8px;">
+          <span class="sub" id="adm-stats-line">Загрузка статистики...</span>
+          <button class="btn-refresh" onclick="loadAdminRadar()">🔄</button>
+        </div>
+        <div id="adm-rooms-list" class="list"></div>
       </div>
 
-      <div id="admin-pane-fb" class="hidden">
-        <div id="admin-fb-list" class="list block-gap"></div>
-      </div>
-
-      <div id="admin-pane-tools" class="hidden">
-        <div class="block-gap">
-          <span class="field-label">Глобальное объявление на главном экране:</span>
+      <div id="adm-panel-tools" class="hidden stack-sm">
+        <div>
+          <label class="field-label">📢 Объявление на весь экран (в реальном времени)</label>
           <div class="row">
-            <input id="admin-announce-input" type="text" maxlength="120" placeholder="Текст анонса (пусто = убрать)" />
-            <button class="btn-sm" onclick="adminSetAnnouncement()">ОК</button>
+            <input type="text" id="admin-announce-input" placeholder="Текст объявления (пусто = убрать)..." maxlength="140" />
+            <button style="width:auto; padding:11px 14px;" onclick="adminSetAnnounce()">OK</button>
           </div>
         </div>
-        <div class="block-gap">
-          <span class="field-label">Выдать / снять VIP по ID игрока:</span>
-          <input id="admin-vip-id" type="text" class="block-gap" placeholder="Например: tg_5334002062" />
+        <div class="divider-top">
+          <label class="field-label">👑 Выдать или снять VIP по ID игрока</label>
+          <input type="text" id="admin-vip-id" placeholder="Например: tg_5334002062" style="margin-bottom:6px;" />
           <div class="pill-group-3">
-            <button class="btn-sm btn-success" onclick="adminGrantVip(3)">+3 дн.</button>
-            <button class="btn-sm btn-success" onclick="adminGrantVip(7)">+7 дн.</button>
-            <button class="btn-sm btn-danger" onclick="adminGrantVip(0)">Снять</button>
+            <button class="btn-vip-grad btn-sm" style="width:100%;" onclick="adminGiveVip(3)">+3 дня</button>
+            <button class="btn-vip-grad btn-sm" style="width:100%;" onclick="adminGiveVip(7)">+7 дней</button>
+            <button class="btn-danger btn-sm" style="width:100%;" onclick="adminGiveVip(0)">Снять</button>
           </div>
         </div>
-        <div class="block-gap">
-          <span class="field-label">Сбросить XP, уровень и награды игрока:</span>
+        <div class="divider-top">
+          <label class="field-label">🔄 Сбросить XP, награды и таймер бонуса по ID</label>
           <div class="row">
-            <input id="admin-reset-id" type="text" placeholder="ID игрока" />
-            <button class="btn-sm btn-danger" onclick="adminResetXp()">🔄 Сброс XP</button>
+            <input type="text" id="admin-reset-id" placeholder="ID игрока (например: tg_5334002062)" />
+            <button class="btn-sec btn-sm" style="padding:11px 12px;" onclick="adminResetXp()">Сброс</button>
           </div>
         </div>
-        <div class="block-gap">
-          <span class="field-label">Заблокировать / разбанить игрока:</span>
+        <div class="divider-top">
+          <label class="field-label">🚫 Заблокировать / разблокировать ID игрока</label>
           <div class="row">
-            <input id="admin-ban-id" type="text" placeholder="ID игрока" />
-            <button class="btn-sm btn-danger" onclick="adminToggleBan(true)">Бан</button>
-            <button class="btn-sm btn-sec" onclick="adminToggleBan(false)">Разбан</button>
+            <input type="text" id="admin-ban-id" placeholder="ID игрока..." />
+            <button class="btn-danger btn-sm" style="padding:11px 12px;" onclick="adminBanUser(true)">Бан</button>
+            <button class="btn-success btn-sm" style="padding:11px 12px;" onclick="adminBanUser(false)">Разбан</button>
           </div>
         </div>
       </div>
 
-      <div style="margin-top:12px;">
-        <button class="btn-sec" onclick="toggleAdminModal(false)">Закрыть админку</button>
+      <div id="adm-panel-reviews" class="hidden">
+        <div id="adm-reviews-list" class="list"></div>
       </div>
     </div>
   </div>
 
-  <!-- МОДАЛЬНОЕ ОКНО: НАСТРОЙКИ РОЛЕЙ И КОМНАТЫ -->
-  <div id="modal-adv-settings" class="modal-backdrop hidden" onclick="if(event.target===this) toggleAdvSettingsModal(false)">
-    <div class="modal-card">
-      <div class="flex-between block-gap">
-        <h2 style="margin:0;">🎛️ Настройки ролей и комнаты</h2>
-        <span id="adv-mode-badge" class="badge">Редактирование</span>
-      </div>
-
-      <div class="block-gap">
-        <span class="field-label">Быстрый пресет:</span>
-        <div class="pill-group">
-          <div class="pill selected" id="preset-classic" onclick="applyRolePreset('classic')">🎯 Классика (Мирные + Ларперы)</div>
-          <div class="pill" id="preset-extended" onclick="applyRolePreset('extended')">🔥 Расширенная классика</div>
-        </div>
-      </div>
-
-      <div class="block-gap">
-        <span class="field-label">Видимость комнаты:</span>
-        <div class="pill-group">
-          <div class="pill selected" id="vis-private" onclick="selectSetting('isPublic', false)">🔒 Приватная (по коду)</div>
-          <div class="pill" id="vis-public" onclick="selectSetting('isPublic', true)">🌐 Открытая в сети</div>
-        </div>
-      </div>
-
-      <div class="switch-row">
-        <div>
-          <div style="font-size:14px; font-weight:700;">🎯 Ведущий</div>
-          <div style="font-size:12px; color:var(--hint);">Выбирает слово из 4 вариантов</div>
-        </div>
-        <button id="btn-role-leader" class="btn-sm btn-sec" onclick="toggleExtraRole('leader')">❌ Выкл</button>
-      </div>
-
-      <div class="switch-row">
-        <div>
-          <div style="font-size:14px; font-weight:700;">🃏 Джокер (от 4 игроков)</div>
-          <div style="font-size:12px; color:var(--hint);">Побеждает, если его выгонят</div>
-        </div>
-        <button id="btn-role-joker" class="btn-sm btn-sec" onclick="toggleExtraRole('joker')">❌ Выкл</button>
-      </div>
-
-      <div class="switch-row">
-        <div>
-          <div style="font-size:14px; font-weight:700;">🕵️ Аналитик (от 4 игроков)</div>
-          <div style="font-size:12px; color:var(--hint);">Проверяет сторону игрока</div>
-        </div>
-        <button id="btn-role-analyst" class="btn-sm btn-sec" onclick="toggleExtraRole('analyst')">❌ Выкл</button>
-      </div>
-
-      <div class="vip-box">
-        <span class="vip-box-title">👑 Свои слова для раунда (VIP-хост)</span>
-        <textarea id="input-custom-words" rows="2" maxlength="250" placeholder="Введи слова через запятую (например: Шашлык, Баня, Гитара)..." onchange="saveCustomWords()"></textarea>
-      </div>
-
-      <button onclick="toggleAdvSettingsModal(false)">Готово</button>
-    </div>
-  </div>
-
-  <!-- ГЛАВНЫЙ ЭКРАН -->
-  <div id="screen-home" class="stack-md anim-fade-up">
-    <div class="card card-center">
-      <h1>🎭 ЛАРПЕР</h1>
-      <p class="sub" style="margin-top:4px;">Вычисли самозванца по ассоциациям</p>
-    </div>
-
-    <div class="card stack-sm">
-      <input id="input-nick" type="text" maxlength="16" placeholder="Твой никнейм" />
-      <div class="row">
-        <button id="btn-create-priv" onclick="createRoom(false)">🔒 Приватная</button>
-        <button id="btn-create-pub" class="btn-sec" onclick="createRoom(true)">🌐 Открытая</button>
-      </div>
-      <div class="row">
-        <input id="input-code" class="code-input" type="tel" maxlength="4" placeholder="0000" />
-        <button id="btn-join-code" class="btn-sec" onclick="joinRoom(false)">Войти по коду</button>
-      </div>
-    </div>
-
-    <div class="card">
-      <div class="flex-between block-gap">
-        <h2 style="margin:0;">🌐 Открытые комнаты в сети</h2>
-        <div class="row" style="gap:5px;">
-          <button id="btn-refresh-rooms" class="btn-refresh" onclick="manualRefreshPublicRooms()">🔄</button>
-          <span id="public-rooms-count" class="badge">0</span>
-        </div>
-      </div>
-      <div id="public-rooms-list" class="list">
-        <div class="sub">Пока нет открытых комнат — создай свою первым!</div>
-      </div>
-    </div>
-  </div>
-
-  <!-- ЭКРАН ЛОББИ -->
-  <div id="screen-lobby" class="stack-md hidden anim-fade-up">
-    <div class="card card-center">
-      <div class="flex-between">
-        <span class="sub" style="text-align:left;">Код комнаты</span>
-        <span id="lobby-vis-badge" class="badge">🔒 Приватная</span>
-      </div>
-      <div class="code-display" id="lobby-code">----</div>
-      <div class="row">
-        <button id="btn-copy" class="btn-sec btn-sm" style="flex:1;" onclick="copyRoomCode()">📋 Код</button>
-        <button id="btn-invite" class="btn-sm" style="flex:1;" onclick="shareInviteLink()">📤 Пригласить</button>
-      </div>
-    </div>
-
-    <div class="card">
-      <div class="flex-between block-gap">
-        <h2 style="margin:0;">Игроки (<span id="player-count">0</span>/<span id="player-max">10</span>)</h2>
-        <span class="badge">от 3 до 12 чел.</span>
-      </div>
-      <div class="list" id="lobby-players"></div>
-    </div>
-
-    <div id="lobby-chat-card" class="card">
-      <div class="flex-between block-gap">
-        <h2 style="margin:0;">💬 Чат лобби</h2>
-        <span id="lobby-chat-limit-badge" class="badge">до 15 сообщ.</span>
-      </div>
-      <div id="lobby-chat-box" class="chat-box"></div>
-      <div class="row">
-        <input id="input-lobby-chat" type="text" maxlength="90" placeholder="Написать в лобби..." onkeydown="if(event.key==='Enter') sendLobbyChat()" />
-        <button class="btn-sm" onclick="sendLobbyChat()">➤</button>
-      </div>
-    </div>
-
-    <div class="card">
-      <div class="flex-between block-gap">
-        <h2 style="margin:0;">Настройки партии</h2>
-        <button class="btn-sm btn-sec" onclick="toggleAdvSettingsModal(true)">🎛️ Роли и режим</button>
-      </div>
-
-      <div class="block-gap">
-        <span class="field-label">Тема слов:</span>
-        <div class="pill-group" id="set-topic">
-          <div class="pill selected" data-val="games" onclick="selectSetting('topic', 'games')">🎮 Игры</div>
-          <div class="pill" data-val="movies" onclick="selectSetting('topic', 'movies')">🎬 Фильмы</div>
-          <div class="pill" data-val="food" onclick="selectSetting('topic', 'food')">🍕 Еда</div>
-          <div class="pill" data-val="jobs" onclick="selectSetting('topic', 'jobs')">💼 Профессии</div>
-          <div class="pill" data-val="travel" onclick="selectSetting('topic', 'travel')">🌍 Путешествия</div>
-          <div class="pill" data-val="random" onclick="selectSetting('topic', 'random')">🎲 Разное</div>
-          <div class="pill" data-val="newyear" onclick="selectSetting('topic', 'newyear')" style="grid-column: span 2;">🎄 Новый год</div>
-        </div>
-      </div>
-
-      <div class="block-gap">
-        <span class="field-label">Кругов ассоциаций за раунд:</span>
-        <div class="pill-group-3" id="set-rounds">
-          <div class="pill selected" data-val="1" onclick="selectSetting('rounds', 1)">1 круг</div>
-          <div class="pill" data-val="2" onclick="selectSetting('rounds', 2)">2 круга</div>
-          <div class="pill" data-val="3" onclick="selectSetting('rounds', 3)">3 круга</div>
-        </div>
-      </div>
-
-      <div>
-        <span class="field-label">Время на ход игрока:</span>
-        <div class="pill-group-3" id="set-turntime">
-          <div class="pill" data-val="30" onclick="selectSetting('turnTime', 30)">30 сек</div>
-          <div class="pill selected" data-val="45" onclick="selectSetting('turnTime', 45)">45 сек</div>
-          <div class="pill" data-val="60" onclick="selectSetting('turnTime', 60)">60 сек</div>
-        </div>
-      </div>
-    </div>
-
-    <button id="btn-start" onclick="startGame()" disabled>Минимум 3 игрока</button>
-    <button class="btn-sec" onclick="leaveRoom()">Выйти из комнаты</button>
-  </div>
-
-  <!-- ИГРОВОЙ ЭКРАН -->
-  <div id="screen-game" class="stack-md hidden anim-fade-up">
-    <div class="timer-bar">
-      <div style="display:flex; align-items:center; gap:6px;">
-        <button class="btn-kick" style="padding:3px 7px;" onclick="confirmLeaveDuringGame()">🚪 Выйти</button>
-        <span id="phase-title">Раунд 1</span>
-      </div>
-      <span class="timer-num" id="timer-display">00:45</span>
-    </div>
-
-    <div class="roster-bar">
-      <span id="roster-roles-text" class="roster-left">В игре: —</span>
-      <span id="roster-alive-text" class="roster-right">В строю: 0/0</span>
-    </div>
-
-    <div id="dead-banner" class="alert-box hidden">
-      💀 Ты выбыл из этого раунда. Наблюдай за игрой или общайся в чате призраков!
-    </div>
-
-    <div id="role-flip-wrap" class="role-flip-wrapper">
-      <div class="role-box" id="role-card">
-        <div class="flex-between">
-          <span style="font-size:12px; color:var(--hint);">Твоя роль:</span>
-          <span class="badge" id="role-badge">Мирный</span>
-        </div>
-        <div class="word-big" id="secret-word">СЛОВО</div>
-        <div id="larper-allies-box" class="ally-info hidden"></div>
-        <div id="analyst-dossier-box" class="dossier-info hidden"></div>
-        <div class="memo" id="role-memo">Памятка роли...</div>
-      </div>
-    </div>
-
-    <div id="area-word-choice" class="card hidden">
-      <h2 id="word-choice-title">🎯 Выбор секретного слова</h2>
-      <p id="word-choice-sub" class="sub" style="text-align:left; margin-bottom:10px;">
-        Выбери 1 из 4 слов — оно станет тайным словом для команды Мирных!
-      </p>
-      <div id="word-choice-grid" class="pill-group"></div>
-    </div>
-
-    <div id="area-turns" class="card hidden">
-      <div class="flex-between block-gap">
-        <h2 style="margin:0;">Ход игрока</h2>
-        <span class="badge" id="turn-player-name">...</span>
-      </div>
-      <div id="my-turn-input" class="row hidden">
-        <input id="input-assoc" type="text" maxlength="30" placeholder="Твоя ассоциация..." onkeydown="if(event.key==='Enter') submitAssoc()" />
-        <button class="btn-sm" onclick="submitAssoc()">Отправить</button>
-      </div>
-      <div id="wait-turn-text" class="sub" style="text-align:left;">Ждём ассоциацию от игрока...</div>
-    </div>
-
-    <div class="card" id="feed-card">
-      <div class="flex-between block-gap">
-        <h2 style="margin:0;">Ассоциации раунда</h2>
-        <span style="font-size:11px; color:var(--hint);">2 последних круга</span>
-      </div>
-      <div class="list" id="assoc-feed">
-        <div class="sub">Пока пусто</div>
-      </div>
-    </div>
-
-    <div id="area-vote" class="card hidden">
-      <h2>🗣️ Обсуждение и голосование</h2>
-      <div class="chat-box" id="chat-box"></div>
-      <div id="quick-chat-row" class="quick-chat-row">
-        <button class="quick-chat-btn" onclick="sendQuickChat('Точно не я!')">🙅 Не я!</button>
-        <button class="quick-chat-btn" onclick="sendQuickChat('Подозрительно 👀')">👀 Подозрительно</button>
-        <button class="quick-chat-btn" onclick="sendQuickChat('Верим ему 👍')">👍 Верим</button>
-      </div>
-      <div id="alive-chat-input-row" class="row" style="margin-bottom:12px;">
-        <input id="input-chat" type="text" maxlength="80" placeholder="Написать в чат..." onkeydown="if(event.key==='Enter') sendChat()" />
-        <button class="btn-sm" onclick="sendChat()">➤</button>
-      </div>
-
-      <div id="vote-section">
-        <span class="field-label">Кто Ларпер? Нажми чтобы проголосовать:</span>
-        <div id="vote-list"></div>
-      </div>
-    </div>
-
-    <div id="area-ghost-chat" class="card ghost-card hidden">
-      <div class="flex-between block-gap">
-        <h2 style="margin:0; color:#c4b5fd;">👻 Чат призраков (выбывшие)</h2>
-        <span class="badge" style="background:rgba(139,92,246,0.22); color:#d8b4fe;">Живые не видят</span>
-      </div>
-      <div class="chat-box" id="ghost-chat-box"></div>
-      <div class="row">
-        <input id="input-ghost-chat" type="text" maxlength="80" placeholder="Шепнуть другим призракам..." onkeydown="if(event.key==='Enter') sendGhostChat()" />
-        <button class="btn-sm btn-ghost" onclick="sendGhostChat()">👻</button>
-      </div>
-    </div>
-
-    <div id="area-tally" class="card hidden">
-      <h2>📊 Итоги голосования</h2>
-      <div id="tally-list" class="list block-gap"></div>
-      <div id="tally-verdict" class="verdict-card tally-step-box tally-step-hidden"></div>
-    </div>
-
-    <div id="area-end" class="card card-center hidden">
-      <h2 id="end-title" style="font-size:19px;">Победа!</h2>
-      <p id="end-desc" class="sub" style="margin:8px 0 12px;"></p>
-
-      <div class="divider-top block-gap" style="text-align:left;">
-        <span class="field-label">🏆 Таблица очков, титулы и опыт (+XP):</span>
-        <div id="scoreboard-list" class="list"></div>
-      </div>
-
-      <button id="btn-restart" class="hidden" onclick="backToLobby()">🔄 Сыграть ещё раз (в лобби)</button>
-      <div id="wait-host-restart" class="sub hidden">Ждём, пока хост вернёт комнату в лобби...</div>
-    </div>
-  </div>
-</div>
-
-<script src="words.js?v=4"></script>
-<script src="game.js?v=4"></script>
+  <script src="words.js?v=5"></script>
+  <script src="game.js?v=5"></script>
 </body>
 </html>
 
