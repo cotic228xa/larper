@@ -152,10 +152,6 @@ let audioCtx = null;
 let musicInterval = null;
 let bonusTimerInterval = null;
 
-// ============================================================================
-// ИНИЦИАЛИЗАЦИЯ ПОЛЬЗОВАТЕЛЯ И ОНЛАЙНА
-// ============================================================================
-
 function initProfileSystem() {
   applyNewYearTheme();
   updateSoundButton();
@@ -166,7 +162,7 @@ function initProfileSystem() {
     idLabel.textContent = myId;
     idLabel.style.cursor = "pointer";
     idLabel.onclick = () => {
-      fallbackCopy(myId);
+      if (typeof fallbackCopy === "function") fallbackCopy(myId);
       idLabel.textContent = "✅ Скопировано!";
       setTimeout(() => { idLabel.textContent = myId; }, 1500);
     };
@@ -198,7 +194,6 @@ function initProfileSystem() {
       return;
     }
 
-    // Если VIP истёк — очищаем VIP-оформление
     if (!isUserVip()) {
       const cleanup = {};
       if (String(userProfile.activeColor).startsWith("nick-vip-")) cleanup.activeColor = "";
@@ -215,18 +210,28 @@ function initProfileSystem() {
 
     applyActiveTextTheme();
     renderProfileModal();
+
+    if (typeof currentRoom !== "undefined" && currentRoom && typeof roomData !== "undefined" && roomData && roomData.players && roomData.players[myId]) {
+      const vip = isUserVip();
+      db.ref(`rooms/${currentRoom}/players/${myId}`).update({
+        isVip: vip,
+        vipUntil: vip ? Number(userProfile.vipUntil) : 0,
+        colorClass: userProfile.activeColor || "",
+        frameClass: getEffectiveFrame(),
+        badge: userProfile.activeBadge || "",
+        vipReaction: vip ? (userProfile.vipReaction || "🔥") : ""
+      });
+    }
   });
 
-  // Регистрация присутствия онлайн
   const presRef = db.ref("presence/" + myId);
   db.ref(".info/connected").on("value", snap => {
     if (snap.val() === true) {
       presRef.onDisconnect().remove();
-      presRef.set({ name: getNick(), at: Date.now() });
+      presRef.set({ name: typeof getNick === "function" ? getNick() : "Игрок", at: Date.now() });
     }
   });
 
-  // Глобальное объявление
   db.ref("config/announcement").on("value", snap => {
     const txt = snap.val();
     const box = document.getElementById("global-announcement");
@@ -271,12 +276,23 @@ function applyActiveTextTheme() {
   }
 }
 
-function formatPlayerNameHtml(name, meta) {
-  const safeName = escapeHtmlText(name || "Игрок");
+function formatPlayerNameHtml(nameOrObj, metaOpt) {
+  let rawName = "Игрок";
+  let meta = metaOpt || null;
+
+  if (nameOrObj && typeof nameOrObj === "object") {
+    rawName = nameOrObj.name || nameOrObj.playerName || "Игрок";
+    meta = nameOrObj;
+  } else {
+    rawName = String(nameOrObj || "Игрок");
+  }
+
+  const safeName = escapeHtmlText(rawName);
   if (!meta) return safeName;
-  const isVip = (Number(meta.vipUntil) || 0) > Date.now();
-  const colorCls = meta.activeColor || "";
-  const badge = meta.activeBadge || "";
+
+  const isVip = Boolean(meta.isVip) || (Number(meta.vipUntil) || 0) > Date.now();
+  const colorCls = meta.colorClass || meta.activeColor || "";
+  const badge = meta.badge || meta.activeBadge || "";
   const crown = isVip ? "👑" : "";
   return crown + "<span class='" + escapeHtmlText(colorCls) + "'>" + safeName + "</span>" + (badge ? " " + escapeHtmlText(badge) : "");
 }
@@ -291,10 +307,11 @@ function escapeHtmlText(str) {
 
 function getMyPublicMeta() {
   return {
+    isVip: isUserVip(),
     vipUntil: isUserVip() ? Number(userProfile.vipUntil) : 0,
-    activeColor: userProfile.activeColor || "",
-    activeFrame: getEffectiveFrame(),
-    activeBadge: userProfile.activeBadge || "",
+    colorClass: userProfile.activeColor || "",
+    frameClass: getEffectiveFrame(),
+    badge: userProfile.activeBadge || "",
     vipReaction: isUserVip() ? (userProfile.vipReaction || "🔥") : ""
   };
 }
@@ -306,10 +323,6 @@ function getEffectiveFrame() {
   }
   return f;
 }
-
-// ============================================================================
-// КОМПАКТНЫЙ ПРОФИЛЬ, ВЫБОР НАГРАД ЗА УРОВЕНЬ И ЭКСКЛЮЗИВЫ VIP
-// ============================================================================
 
 function toggleProfileModal(show) {
   if (show) {
@@ -328,7 +341,6 @@ function renderProfileModal() {
   const vip = isUserVip();
   const choices = userProfile.levelChoices || {};
 
-  // Бейдж статуса VIP
   const vipBadge = document.getElementById("profile-vip-badge");
   if (vipBadge) {
     if (vip) {
@@ -341,14 +353,14 @@ function renderProfileModal() {
     }
   }
 
-  // Превью карточки игрока
   const previewCard = document.getElementById("profile-preview-card");
   if (previewCard) {
     previewCard.className = "role-box profile-preview " + getEffectiveFrame();
   }
   const previewName = document.getElementById("profile-preview-name");
   if (previewName) {
-    previewName.innerHTML = formatPlayerNameHtml(getNick(), getMyPublicMeta());
+    const nickNow = typeof getNick === "function" ? getNick() : "Игрок";
+    previewName.innerHTML = formatPlayerNameHtml(nickNow, getMyPublicMeta());
   }
 
   const lvlLabel = document.getElementById("profile-level-label");
@@ -365,16 +377,12 @@ function renderProfileModal() {
     }
   }
 
-  // Блок VIP-эксклюзивов (показывается только обладателям VIP)
   const vipArea = document.getElementById("vip-exclusives-area");
   if (vipArea) {
     vipArea.classList.toggle("hidden", !vip);
-    if (vip) {
-      renderVipExclusives();
-    }
+    if (vip) renderVipExclusives();
   }
 
-  // Собираем ТОЛЬКО уже открытые награды игрока
   const unlockedColors = [{ id: "", label: "Стандарт" }];
   const unlockedFrames = [{ id: "", label: "Без рамки" }];
   const unlockedTexts = [{ id: "", label: "Стандартный" }];
@@ -395,7 +403,6 @@ function renderProfileModal() {
   renderStylePills("profile-active-frames", unlockedFrames, getEffectiveFrame(), "activeFrame");
   renderStylePills("profile-active-texts", unlockedTexts, userProfile.activeText || "", "activeText");
 
-  // Значки возле ника
   const badgesGrid = document.getElementById("profile-badges-grid");
   if (badgesGrid) {
     badgesGrid.innerHTML = "";
@@ -419,11 +426,14 @@ function renderProfileModal() {
     });
   }
 
-  // Прогресс уровней 1–10 с выбором 1 из 3 наград при достижении уровня
   const lvlsList = document.getElementById("profile-levels-list");
   if (lvlsList) {
     lvlsList.innerHTML = "";
-    for (let i = 1; i <= 10; i++) {
+    const levelsToShow = [];
+    if (cur.lvl > 0) levelsToShow.push(cur.lvl);
+    if (next) levelsToShow.push(next.lvl);
+
+    levelsToShow.forEach(i => {
       const info = LEVELS[i];
       const reached = cur.lvl >= i;
       const picked = choices["lvl_" + i];
@@ -438,7 +448,8 @@ function renderProfileModal() {
       topRow.style.cssText = "display:flex; justify-content:space-between; align-items:center;";
       const leftTxt = document.createElement("span");
       leftTxt.style.fontWeight = "700";
-      leftTxt.textContent = (reached ? "✅ " : "🔒 ") + "Ур. " + i + " — " + info.title;
+      const tag = i === cur.lvl ? " (Текущий)" : " (Следующий)";
+      leftTxt.textContent = (reached ? "✅ " : "🔒 ") + "Ур. " + i + tag + " — " + info.title;
       const rightXp = document.createElement("span");
       rightXp.className = "badge";
       rightXp.textContent = info.xp + " XP";
@@ -479,14 +490,13 @@ function renderProfileModal() {
       }
 
       lvlsList.appendChild(item);
-    }
+    });
   }
 
   updateBonusButtonState();
 }
 
 function renderVipExclusives() {
-  // 5 VIP-градиентов ника
   const nGrid = document.getElementById("vip-nicks-grid");
   if (nGrid) {
     nGrid.innerHTML = "";
@@ -503,7 +513,6 @@ function renderVipExclusives() {
     });
   }
 
-  // 5 VIP-рамок
   const fGrid = document.getElementById("vip-frames-grid");
   if (fGrid) {
     fGrid.innerHTML = "";
@@ -520,7 +529,6 @@ function renderVipExclusives() {
     });
   }
 
-  // 2 VIP-цвета текста
   const tGrid = document.getElementById("vip-texts-grid");
   if (tGrid) {
     tGrid.innerHTML = "";
@@ -537,7 +545,6 @@ function renderVipExclusives() {
     });
   }
 
-  // 5-я VIP-реакция
   const rGrid = document.getElementById("vip-reactions-grid");
   if (rGrid) {
     rGrid.innerHTML = "";
@@ -583,10 +590,6 @@ function chooseLevelReward(lvlNum, type) {
   if (type === "text") upd.activeText = "text-lvl-" + lvlNum;
   db.ref("users/" + myId).update(upd);
 }
-
-// ============================================================================
-// ЕЖЕДНЕВНЫЙ БОНУС + РЕКЛАМА ADSGRAM (BLOCK ID: 67146)
-// ============================================================================
 
 function startBonusCountdownLoop() {
   if (bonusTimerInterval) clearInterval(bonusTimerInterval);
@@ -659,10 +662,6 @@ function addPlayerXp(amount) {
   db.ref("users/" + myId + "/xp").set(newXp);
 }
 
-// ============================================================================
-// ПОКУПКА VIP ЗА TELEGRAM STARS (ЧЕРЕЗ CLOUDFLARE WORKER)
-// ============================================================================
-
 function openVipShop() {
   triggerHaptic("light");
   playSfx("click");
@@ -673,9 +672,19 @@ function toggleVipShopModal(show) {
   document.getElementById("modal-vip-shop").classList.toggle("hidden", !show);
 }
 
-function buyVipStars(planId) {
+function buyVipStars(rawPlan) {
   triggerHaptic("medium");
   playSfx("click");
+
+  const planMap = {
+    vip_7d: "vip7",
+    vip_30d: "vip30",
+    vip_365d: "vip365",
+    vip7: "vip7",
+    vip30: "vip30",
+    vip365: "vip365"
+  };
+  const planId = planMap[rawPlan] || "vip7";
 
   if (!tg || !tg.openInvoice) {
     alert("Оплата Telegram Stars работает только внутри приложения Telegram!");
@@ -707,10 +716,6 @@ function buyVipStars(planId) {
     });
 }
 
-// ============================================================================
-// ОТКРЫТЫЕ КОМНАТЫ НА ГЛАВНОМ ЭКРАНЕ
-// ============================================================================
-
 function manualRefreshPublicRooms() {
   triggerHaptic("light");
   playSfx("click");
@@ -718,7 +723,7 @@ function manualRefreshPublicRooms() {
 }
 
 function loadPublicRooms() {
-  db.ref("rooms").orderByChild("isPublic").equalTo(true).limitToLast(15).on("value", snap => {
+  db.ref("rooms").orderByChild("status").equalTo("lobby").limitToLast(20).on("value", snap => {
     const listEl = document.getElementById("public-rooms-list");
     const countEl = document.getElementById("public-rooms-count");
     if (!listEl || !countEl) return;
@@ -728,6 +733,8 @@ function loadPublicRooms() {
     snap.forEach(child => {
       const r = child.val();
       if (!r || r.status !== "lobby") return;
+      const isPub = Boolean(r.isPublic) || Boolean(r.settings && r.settings.isPublic);
+      if (!isPub) return;
       const pls = Object.values(r.players || {});
       if (pls.length === 0) return;
       const lastAct = Number(r.lastActivity) || 0;
@@ -772,7 +779,7 @@ function loadPublicRooms() {
       joinBtn.textContent = "Войти";
       joinBtn.onclick = () => {
         document.getElementById("input-code").value = r.code;
-        joinRoom(false);
+        if (typeof joinRoom === "function") joinRoom(false);
       };
 
       row.appendChild(left);
@@ -781,10 +788,6 @@ function loadPublicRooms() {
     });
   });
 }
-
-// ============================================================================
-// НОВОГОДНЯЯ ТЕМА, ЗВУКИ И ФОНОВАЯ МУЗЫКА (WEB AUDIO API)
-// ============================================================================
 
 function toggleNewYearTheme() {
   nyThemeEnabled = !nyThemeEnabled;
@@ -835,11 +838,8 @@ function toggleMusicSetting() {
   musicEnabled = !musicEnabled;
   localStorage.setItem("larper_music", musicEnabled ? "1" : "0");
   updateMusicButton();
-  if (musicEnabled) {
-    startAmbientMusic();
-  } else {
-    stopAmbientMusic();
-  }
+  if (musicEnabled) startAmbientMusic();
+  else stopAmbientMusic();
 }
 
 function updateMusicButton() {
@@ -919,10 +919,6 @@ function playSfx(type) {
   } catch (e) {}
 }
 
-// ============================================================================
-// ОБРАТНАЯ СВЯЗЬ (ИДЕИ / БАГИ) И АДМИН-ПАНЕЛЬ
-// ============================================================================
-
 function toggleFeedbackModal(show) {
   if (show) {
     triggerHaptic("light");
@@ -949,7 +945,7 @@ function submitFeedback() {
 
   db.ref("feedback").push({
     userId: myId,
-    nick: getNick(),
+    nick: typeof getNick === "function" ? getNick() : "Игрок",
     type: feedbackType,
     text: text,
     at: Date.now()
